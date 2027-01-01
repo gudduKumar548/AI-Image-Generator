@@ -1,8 +1,8 @@
-import { go, html, icon, api, loadSession, loginPath, session, showError, toggleLike } from "./lib.js";
-import { home } from "./home.js";
-import { studio } from "./studio.js";
-import { explore, library, picture } from "./pictures.js";
-import { login, settings, signup } from "./account.js";
+import { go, html, icon, api, loadSession, loginPath, session, showError, toggleLike } from "./lib.mjs";
+import { home } from "./home.mjs";
+import { studio } from "./studio.mjs";
+import { explore, library, picture } from "./pictures.mjs";
+import { login, settings, signup } from "./account.mjs";
 
 const main = document.getElementById("main");
 const header = document.getElementById("header");

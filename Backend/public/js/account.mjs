@@ -1,4 +1,4 @@
-import { api, ask, go, html, loadSession, onSubmit, session, showError, toast } from "./lib.js";
+import { api, ask, go, html, loadSession, onSubmit, session, showError, toast } from "./lib.mjs";
 
 // Only ever a page of this site, whatever the address says.
 function nextPage() {

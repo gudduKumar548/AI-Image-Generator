@@ -1,6 +1,6 @@
-import { api, html, icon, pictureGrid, session } from "./lib.js";
-import { openStudio } from "./studio.js";
-import { prints, sameSentence } from "./art.js";
+import { api, html, icon, pictureGrid, session } from "./lib.mjs";
+import { openStudio } from "./studio.mjs";
+import { prints, sameSentence } from "./art.mjs";
 
 export function home(root) {
   root.innerHTML = html`

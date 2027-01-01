@@ -12,7 +12,8 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap">
     <link rel="stylesheet" href="/style.css">
     <script src="/js/theme.js"></script>
-    <script type="module" src="/js/main.js"></script>
+    <!-- .mjs, because Vercel rewrites .js modules into server code. -->
+    <script type="module" src="/js/main.mjs"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>

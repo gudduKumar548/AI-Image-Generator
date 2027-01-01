@@ -1,5 +1,5 @@
-import { api, ask, copy, go, html, icon, loginPath, pictureGrid, session, shapeOf, showError, styleName, toast } from "./lib.js";
-import { openStudio } from "./studio.js";
+import { api, ask, copy, go, html, icon, loginPath, pictureGrid, session, shapeOf, showError, styleName, toast } from "./lib.mjs";
+import { openStudio } from "./studio.mjs";
 
 // A page with filters kept in the address, so Back and shared links work.
 function browse(root, { title, tabs, tabName, emptyFor, url }) {

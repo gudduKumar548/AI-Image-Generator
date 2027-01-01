@@ -1,5 +1,5 @@
-import { api, ask, go, html, icon, session, shapeOf, styleName } from "./lib.js";
-import { ideas } from "./ideas.js";
+import { api, ask, go, html, icon, session, shapeOf, styleName } from "./lib.mjs";
+import { ideas } from "./ideas.mjs";
 
 // Kept outside the page, so pictures go on developing while you look elsewhere.
 const form = { prompt: "", style: "none", ratio: "1:1", count: 1, seed: "" };
