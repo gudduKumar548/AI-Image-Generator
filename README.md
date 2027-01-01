@@ -66,8 +66,8 @@ flowchart LR
 Needs Node.js 20 or newer.
 
 ```bash
-git clone https://github.com/gudduKumar548/AI-Image-Generator.git
-cd AI-Image-Generator/Backend
+git clone https://github.com/gudduKumar548/Pixora.git
+cd Pixora/Backend
 npm install
 npm start
 ```
