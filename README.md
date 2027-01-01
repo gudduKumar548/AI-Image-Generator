@@ -8,7 +8,7 @@ Live: https://ai-image-generator-two-tau.vercel.app/
 ## What it does
 
 - **Studio**: ten styles, five shapes, up to four pictures at once, and a seed to get the same picture again. Pictures keep developing while you visit other pages.
-- **Accounts**: sign up, log in, change your name or password, delete your account and everything in it.
+- **Accounts**: sign up with an emailed code, log in, reset a forgotten password, change your name or password, delete your account and everything in it.
 - **Library**: every picture you make is saved and private. Search it, filter it, download, delete.
 - **Explore**: pictures people chose to publish, newest or most liked, with search, likes, reports and link previews.
 - **Guests** can make a few pictures a day without an account. Nothing of theirs is stored.
@@ -39,6 +39,7 @@ All optional. Copy `Backend/.env.example` to `Backend/.env` to change them.
 | `IMAGE_MODEL` | Pollinations model, `flux` by default |
 | `IMAGE_SAFE` | Safety checks sent with a key, `sexual` by default |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Online database, needed for accounts on Vercel |
+| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Sends the codes for new accounts and forgotten passwords. Get the [app password](https://myaccount.google.com/apppasswords) from Google. Without these, nobody checks that an email is real. |
 | `MEMBER_DAILY_LIMIT`, `GUEST_DAILY_LIMIT` | Pictures a day, 40 and 4 by default |
 | `TRUST_PROXY` | Number of proxies in front of the app. Not needed on Vercel. |
 
@@ -47,7 +48,8 @@ All optional. Copy `Backend/.env.example` to `Backend/.env` to change them.
 1. Set the project's root directory to `Backend`.
 2. Create a free database at https://turso.tech and add `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` to the project's environment variables. Vercel's own disk is wiped regularly, so without these the site runs for guests only and hides accounts.
 3. Add `POLLINATIONS_API_KEY`. Vercel projects share network addresses, so the keyless limit is often already used up by someone else.
-4. Deploy.
+4. Add `GMAIL_USER` and `GMAIL_APP_PASSWORD`.
+5. Deploy.
 
 ## How it is built
 

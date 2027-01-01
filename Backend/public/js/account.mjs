@@ -21,11 +21,51 @@ function entry(root, { title, intro, fields, button, url, other }) {
     return;
   }
   onSubmit(root.querySelector("form"), async (data) => {
-    await api("POST", url, data);
-    await loadSession();
-    go(nextPage(), { replace: true });
+    const answer = await api("POST", url, data);
+    if (answer?.id) return askCode(root, { id: answer.id, data, url, next: nextPage() });
+    await enter(nextPage());
   });
 }
+
+async function enter(next) {
+  await loadSession();
+  go(next, { replace: true });
+}
+
+// The second step of signing up and of resetting a password.
+function askCode(root, { id, data, url, next }) {
+  const reset = url === "/auth/forgot";
+  root.innerHTML = html`<section class="entry"><div>
+    <h1>Check your email</h1>
+    <p>${reset ? html`If <strong>${data.email}</strong> has an account, a 6-digit code is on its way.`
+      : html`We sent a 6-digit code to <strong>${data.email}</strong>.`} Look in spam too. It works for 15 minutes.</p>
+    <form>${field("Code", "code", "text", html`inputmode="numeric" autocomplete="one-time-code" required pattern="\\s*(\\d\\s*){6}" title="6 digits" maxlength="12"`)}
+      ${reset && newPassword("New password")}
+      <p class="problem" role="alert"></p><button class="button primary big">${reset ? "Set new password" : "Create account"}</button></form>
+    <p class="hint"><button class="button quiet small" data-again>Send a new code</button></p>
+  </div></section>`;
+  const form = root.querySelector("form");
+  form.code.focus();
+  onSubmit(form, async (entered) => {
+    await api("POST", reset ? "/auth/reset" : "/auth/verify", { ...entered, id });
+    await enter(next);
+  });
+  const again = root.querySelector("[data-again]");
+  again.onclick = async () => {
+    again.disabled = true;
+    try {
+      ({ id } = await api("POST", url, data));
+      toast("New code sent. The old one no longer counts here.");
+    } catch (error) {
+      showError(error);
+    } finally {
+      again.disabled = false;
+    }
+  };
+}
+
+const newPassword = (label) => field(label, "password", "password",
+  html`autocomplete="new-password" required minlength="8" maxlength="200" placeholder="8 or more, with a letter and a number"`);
 
 const email = field("Email", "email", "email", html`autocomplete="email" required maxlength="254"`);
 
@@ -35,14 +75,23 @@ export const login = (root) => entry(root, {
   fields: html`${email}${field("Password", "password", "password", html`autocomplete="current-password" required`)}`,
   button: "Log in",
   url: "/auth/login",
-  other: html`New here? <a href="/signup${location.search}">Create an account</a>`,
+  other: html`New here? <a href="/signup${location.search}">Create an account</a>${session.mail && html` · <a href="/forgot${location.search}">Forgot password?</a>`}`,
+});
+
+export const forgot = (root) => entry(root, {
+  title: "Forgot your password?",
+  intro: "Enter your email and we will send you a code.",
+  fields: email,
+  button: "Send code",
+  url: "/auth/forgot",
+  other: html`Remembered it? <a href="/login${location.search}">Log in</a>`,
 });
 
 export const signup = (root) => entry(root, {
   title: "Create your account",
   intro: `Get ${session.limits.member} pictures a day, all saved in a private library.`,
   fields: html`${field("Name", "name", "text", html`autocomplete="name" required maxlength="40"`)}${email}
-    ${field("Password", "password", "password", html`autocomplete="new-password" required minlength="8" maxlength="200" placeholder="At least 8 characters"`)}`,
+    ${newPassword("Password")}`,
   button: "Create account",
   url: "/auth/signup",
   other: html`Already have one? <a href="/login${location.search}">Log in</a>`,

@@ -2,7 +2,7 @@ import { go, html, icon, api, loadSession, loginPath, session, showError, toggle
 import { home } from "./home.mjs";
 import { studio } from "./studio.mjs";
 import { explore, library, picture } from "./pictures.mjs";
-import { login, settings, signup } from "./account.mjs";
+import { forgot, login, settings, signup } from "./account.mjs";
 
 const main = document.getElementById("main");
 const header = document.getElementById("header");
@@ -14,6 +14,7 @@ const routes = [
   { path: /^\/library$/, title: "Library", page: library, member: true },
   { path: /^\/image\/([\w-]+)$/, title: "Picture", page: picture },
   { path: /^\/login$/, title: "Log in", page: login },
+  { path: /^\/forgot$/, title: "Forgot password", page: forgot },
   { path: /^\/signup$/, title: "Create account", page: signup },
   { path: /^\/settings$/, title: "Settings", page: settings, member: true },
 ];

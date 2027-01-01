@@ -9,7 +9,7 @@ const auth = require("./auth");
 const images = require("./images");
 
 const PUBLIC = path.join(__dirname, "..", "public");
-const PAGES = ["/", "/studio", "/explore", "/library", "/login", "/signup", "/settings"];
+const PAGES = ["/", "/studio", "/explore", "/library", "/login", "/forgot", "/signup", "/settings"];
 
 const escapeHtml = (value) =>
   String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -66,6 +66,7 @@ function createApp() {
       quota: await images.quotaStatus(req),
       limits: config.limits,
       accounts: config.accounts,
+      mail: Boolean(config.mail),
       databaseProblem: config.databaseProblem,
       // The keyless endpoint takes one request at a time.
       parallel: config.image.key ? 4 : 1,

@@ -22,7 +22,22 @@ function databaseUrl() {
   return `file:${path.join(dir, "app.db")}`;
 }
 
+const gmail = pasted(env.GMAIL_USER);
+const gmailPassword = pasted(env.GMAIL_APP_PASSWORD).replace(/\s+/g, "");
+
+function mail() {
+  if (env.SMTP_URL) return { smtp: env.SMTP_URL, from: env.MAIL_FROM || gmail };
+  if (!gmail || !gmailPassword) return null;
+  return {
+    smtp: { host: "smtp.gmail.com", port: 465, secure: true, auth: { user: gmail, pass: gmailPassword }, connectionTimeout: 10_000 },
+    from: gmail,
+  };
+}
+
 const config = {
+  // Without this, sign-up cannot prove that an email belongs to the person.
+  mail: mail(),
+  checkMailDomain: env.CHECK_MAIL_DOMAIN !== "off",
   port: number(env.PORT, 3000),
   trustProxy: onVercel ? 1 : number(env.TRUST_PROXY, 0),
   databaseUrl: databaseUrl(),

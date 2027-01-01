@@ -5,10 +5,14 @@ const db = require("./db");
 const counters = require("./counters");
 const { config } = require("./config");
 const { HttpError } = require("./errors");
+const { checkEmail, checkPassword } = require("./checks");
+const { sendCode } = require("./mail");
 
 const scrypt = promisify(crypto.scrypt);
 const SCRYPT = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
+const CODE_MS = 15 * 60 * 1000;
+const CODE_TRIES = 5;
 const COOKIE = "sid";
 
 const sha256 = (value) => crypto.createHash("sha256").update(value).digest("hex");
@@ -76,14 +80,6 @@ function checkName(value) {
   return name;
 }
 
-function checkNewPassword(value) {
-  const password = text(value);
-  if (password.length < 8 || password.length > 200) {
-    throw new HttpError(400, "Use a password of at least 8 characters.");
-  }
-  return password;
-}
-
 async function limitTries(name, limit, minutes) {
   const { key, expiresAt } = counters.windowed(name, minutes);
   if ((await counters.take(key, limit, expiresAt)) === null) {
@@ -108,24 +104,91 @@ router.use(["/auth", "/me"], (_req, _res, next) => {
   next();
 });
 
-router.post("/auth/signup", async (req, res) => {
-  const name = checkName(req.body.name);
-  const email = text(req.body.email).trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
-    throw new HttpError(400, "Enter a valid email address.");
+// Emails a code and returns the id of the request it belongs to. The id stays
+// in the browser that asked, so nobody else's request can use the code.
+async function startCode(req, { purpose, email, name = null, passwordHash = null, send = true }) {
+  await limitTries(`code:${sha256(req.ip)}`, 20, 60);
+  await limitTries(`code:${sha256(email)}`, 5, 60);
+  const id = crypto.randomUUID();
+  if (send) {
+    const code = String(crypto.randomInt(1_000_000)).padStart(6, "0");
+    await db.batch([
+      ["DELETE FROM codes WHERE expires_at < ?", [Date.now()]],
+      [
+        "INSERT INTO codes (id, purpose, email, name, password_hash, code_hash, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [id, purpose, email, name, passwordHash, sha256(id + code), Date.now() + CODE_MS],
+      ],
+    ]);
+    await sendCode(email, code, purpose);
   }
-  const password = checkNewPassword(req.body.password);
-  await limitTries(`signup:${sha256(req.ip)}`, 10, 60);
+  return id;
+}
 
+// Returns the waiting request if the code is right. Every try is counted first.
+async function useCode(req, purpose) {
+  const id = text(req.body.id);
+  const row = await db.get(
+    `UPDATE codes SET tries = tries + 1 WHERE id = ? AND purpose = ? AND expires_at > ? AND tries < ?
+     RETURNING email, name, password_hash, code_hash`,
+    [id, purpose, Date.now(), CODE_TRIES],
+  );
+  const given = sha256(id + text(req.body.code).replace(/\s/g, ""));
+  if (!row || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(row.code_hash))) {
+    throw new HttpError(400, "That code is wrong or too old. Check it, or ask for a new one.");
+  }
+  // Only one of two simultaneous uses gets to delete it.
+  if (!(await db.run("DELETE FROM codes WHERE id = ?", [id]))) throw new HttpError(400, "That code was already used.");
+  return row;
+}
+
+async function createUser(req, res, { name, email, passwordHash }) {
   const id = crypto.randomUUID();
   const added = await db.run(
     `INSERT INTO users (id, name, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)
      ON CONFLICT (email) DO NOTHING`,
-    [id, name, email, await hashPassword(password), Date.now()],
+    [id, name, email, passwordHash, Date.now()],
   );
   if (!added) throw new HttpError(409, "That email already has an account. Log in instead.");
   await startSession(req, res, id);
   res.status(201).json({ user: { name, email } });
+}
+
+router.post("/auth/signup", async (req, res) => {
+  await limitTries(`signup:${sha256(req.ip)}`, 20, 60);
+  const name = checkName(req.body.name);
+  const email = await checkEmail(req.body.email, { lookup: config.checkMailDomain });
+  const passwordHash = await hashPassword(checkPassword(req.body.password, email));
+  if (await db.get("SELECT 1 FROM users WHERE email = ?", [email])) {
+    throw new HttpError(409, "That email already has an account. Log in instead.");
+  }
+  if (!config.mail) return createUser(req, res, { name, email, passwordHash });
+  res.status(202).json({ id: await startCode(req, { purpose: "signup", email, name, passwordHash }) });
+});
+
+router.post("/auth/verify", async (req, res) => {
+  const row = await useCode(req, "signup");
+  await createUser(req, res, { name: row.name, email: row.email, passwordHash: row.password_hash });
+});
+
+router.post("/auth/forgot", async (req, res) => {
+  if (!config.mail) throw new HttpError(503, "Password reset is not set up on this site yet.");
+  const email = await checkEmail(req.body.email, { lookup: false });
+  // The answer is the same whether or not the account exists.
+  const send = Boolean(await db.get("SELECT 1 FROM users WHERE email = ?", [email]));
+  res.status(202).json({ id: await startCode(req, { purpose: "reset", email, send }) });
+});
+
+router.post("/auth/reset", async (req, res) => {
+  const password = checkPassword(req.body.password);
+  const { email } = await useCode(req, "reset");
+  const user = await db.get("SELECT id FROM users WHERE email = ?", [email]);
+  if (!user) throw new HttpError(400, "That account no longer exists.");
+  await db.batch([
+    ["UPDATE users SET password_hash = ? WHERE id = ?", [await hashPassword(password), user.id]],
+    ["DELETE FROM sessions WHERE user_id = ?", [user.id]],
+  ]);
+  await startSession(req, res, user.id);
+  res.status(204).end();
 });
 
 router.post("/auth/login", async (req, res) => {
@@ -155,7 +218,7 @@ router.patch("/me", requireUser, async (req, res) => {
 });
 
 router.post("/me/password", requireUser, async (req, res) => {
-  const next = checkNewPassword(req.body.newPassword);
+  const next = checkPassword(req.body.newPassword, req.user.email);
   await checkCurrentPassword(req);
   // Signs out every other device as well.
   await db.batch([

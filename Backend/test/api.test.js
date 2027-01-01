@@ -28,6 +28,7 @@ before(async () => {
     POLLINATIONS_API_KEY: "sk_test",
     MEMBER_DAILY_LIMIT: "5",
     GUEST_DAILY_LIMIT: "2",
+    CHECK_MAIL_DOMAIN: "off",
     TRUST_PROXY: "1", // lets each test pretend to be a different visitor
   });
   const { createApp } = require("../src/app");
@@ -76,7 +77,7 @@ function visitor() {
 async function member(name = "Asha") {
   const call = visitor();
   const email = `user${visitors}@example.com`;
-  const res = await call("POST", "/api/auth/signup", { name, email, password: "correct horse" });
+  const res = await call("POST", "/api/auth/signup", { name, email, password: "correct horse 1" });
   assert.equal(res.status, 201);
   return Object.assign(call, { email });
 }
@@ -89,12 +90,12 @@ test("sign up, log out and log in", async () => {
   await call("POST", "/api/auth/logout");
   assert.equal((await call("GET", "/api/session")).data.user, null);
   assert.equal((await call("POST", "/api/auth/login", { email: call.email, password: "wrong one" })).status, 401);
-  assert.equal((await call("POST", "/api/auth/login", { email: call.email.toUpperCase(), password: "correct horse" })).status, 200);
+  assert.equal((await call("POST", "/api/auth/login", { email: call.email.toUpperCase(), password: "correct horse 1" })).status, 200);
   assert.equal((await call("GET", "/api/session")).data.user.email, call.email);
 });
 
 test("the session cookie is not readable by scripts", async () => {
-  const res = await visitor()("POST", "/api/auth/signup", { name: "B", email: "cookie@example.com", password: "correct horse" });
+  const res = await visitor()("POST", "/api/auth/signup", { name: "B", email: "cookie@example.com", password: "correct horse 1" });
   assert.match(res.headers.get("set-cookie"), /HttpOnly/);
   assert.match(res.headers.get("set-cookie"), /SameSite=Lax/);
 });
@@ -102,11 +103,98 @@ test("the session cookie is not readable by scripts", async () => {
 test("rejects bad sign-ups, including a used email", async () => {
   const call = await member();
   const again = visitor();
-  const good = { name: "A", email: "new@example.com", password: "correct horse" };
+  const good = { name: "A", email: "new@example.com", password: "correct horse 1" };
   assert.equal((await again("POST", "/api/auth/signup", { ...good, email: call.email })).status, 409);
   assert.equal((await again("POST", "/api/auth/signup", { ...good, email: "nope" })).status, 400);
   assert.equal((await again("POST", "/api/auth/signup", { ...good, password: "short" })).status, 400);
   assert.equal((await again("POST", "/api/auth/signup", { ...good, name: {} })).status, 400);
+});
+
+test("weak passwords and impossible emails are refused", async () => {
+  const { checkPassword, checkEmail, receivesMail } = require("../src/checks");
+  for (const bad of ["12345678", "abcdefgh", "Password123", "aaaa1111", "gudduk2026"]) {
+    assert.throws(() => checkPassword(bad, "gudduk@example.com"), { status: 400 }, bad);
+  }
+  assert.equal(checkPassword("blue kite 42", "gudduk@example.com"), "blue kite 42");
+  for (const bad of ["a@b", "a b@c.com", "a@@c.com", "abc@gmail.com", "x_y-z!@gmail.com", "a@-c.com", "a@c..com"]) {
+    await assert.rejects(checkEmail(bad, { lookup: false }), { status: 400 }, bad);
+  }
+  assert.equal(await checkEmail(" Some.One+art@Gmail.com ", { lookup: false }), "some.one+art@gmail.com");
+
+  const dns = require("node:dns").promises;
+  const { resolveMx, resolve4 } = dns;
+  const fails = (code) => async () => {
+    throw Object.assign(new Error(code), { code });
+  };
+  try {
+    dns.resolve4 = fails("ENOTFOUND");
+    dns.resolveMx = fails("ENOTFOUND");
+    assert.equal(await receivesMail("nope.example"), false);
+    dns.resolveMx = async () => [{ exchange: "", priority: 0 }];
+    assert.equal(await receivesMail("example.com"), false);
+    dns.resolveMx = fails("ETIMEOUT");
+    assert.equal(await receivesMail("slow.example"), true);
+  } finally {
+    Object.assign(dns, { resolveMx, resolve4 });
+  }
+});
+
+test("with email set up, accounts need the emailed code", async () => {
+  const net = require("node:net");
+  const { config } = require("../src/config");
+  const mails = [];
+  const smtp = net.createServer((socket) => {
+    let inData = false;
+    let buffer = "";
+    socket.write("220 test\r\n");
+    socket.on("data", (chunk) => {
+      buffer += chunk;
+      let end;
+      while ((end = buffer.indexOf(inData ? "\r\n.\r\n" : "\r\n")) >= 0) {
+        const part = buffer.slice(0, end);
+        buffer = buffer.slice(end + (inData ? 5 : 2));
+        if (inData) mails.push(part);
+        inData = !inData && /^DATA/i.test(part);
+        socket.write(inData ? "354 go\r\n" : "250 ok\r\n");
+      }
+    });
+    socket.on("error", () => {});
+  });
+  await new Promise((done) => smtp.listen(0, "127.0.0.1", done));
+  config.mail = { smtp: `smtp://127.0.0.1:${smtp.address().port}?ignoreTLS=true`, from: "site@example.com" };
+  const lastCode = () => mails.at(-1).match(/Subject: (\d{6})/)[1];
+  const wrong = (code) => (code === "000000" ? "111111" : "000000");
+  try {
+    const call = visitor();
+    const person = { name: "Real", email: "real.person@example.com", password: "blue kite 42" };
+    const started = await call("POST", "/api/auth/signup", person);
+    assert.equal(started.status, 202);
+    assert.equal((await call("POST", "/api/auth/login", person)).status, 401); // no account yet
+    const { id } = started.data;
+    assert.equal((await call("POST", "/api/auth/verify", { id, code: wrong(lastCode()) })).status, 400);
+    assert.equal((await call("POST", "/api/auth/reset", { id, code: lastCode(), password: "red kite 42" })).status, 400);
+    assert.equal((await call("POST", "/api/auth/verify", { id, code: lastCode() })).status, 201);
+    assert.equal((await call("GET", "/api/session")).data.user.email, person.email);
+    assert.equal((await call("POST", "/api/auth/verify", { id, code: lastCode() })).status, 400);
+
+    // Five wrong tries use the code up.
+    const guess = visitor();
+    const other = (await guess("POST", "/api/auth/signup", { ...person, email: "other.person@example.com" })).data;
+    for (let i = 0; i < 5; i++) await guess("POST", "/api/auth/verify", { id: other.id, code: wrong(lastCode()) });
+    assert.equal((await guess("POST", "/api/auth/verify", { id: other.id, code: lastCode() })).status, 400);
+
+    // Forgotten password: same answer for unknown emails, but no mail.
+    const count = mails.length;
+    assert.equal((await guess("POST", "/api/auth/forgot", { email: "nobody.here@example.com" })).status, 202);
+    assert.equal(mails.length, count);
+    const reset = (await guess("POST", "/api/auth/forgot", { email: person.email })).data;
+    assert.equal((await guess("POST", "/api/auth/reset", { id: reset.id, code: lastCode(), password: "green boat 77" })).status, 204);
+    assert.equal((await call("GET", "/api/session")).data.user, null); // other devices are out
+    assert.equal((await call("POST", "/api/auth/login", { ...person, password: "green boat 77" })).status, 200);
+  } finally {
+    config.mail = null;
+    smtp.close();
+  }
 });
 
 test("repeated wrong passwords are stopped", async () => {
@@ -274,9 +362,9 @@ test("shared pages carry an escaped preview; private ones say nothing", async ()
 test("changing the password signs out other devices", async () => {
   const phone = await member();
   const laptop = visitor();
-  await laptop("POST", "/api/auth/login", { email: phone.email, password: "correct horse" });
-  assert.equal((await phone("POST", "/api/me/password", { password: "nope", newPassword: "battery staple" })).status, 400);
-  assert.equal((await phone("POST", "/api/me/password", { password: "correct horse", newPassword: "battery staple" })).status, 204);
+  await laptop("POST", "/api/auth/login", { email: phone.email, password: "correct horse 1" });
+  assert.equal((await phone("POST", "/api/me/password", { password: "nope", newPassword: "battery staple 2" })).status, 400);
+  assert.equal((await phone("POST", "/api/me/password", { password: "correct horse 1", newPassword: "battery staple 2" })).status, 204);
   assert.equal((await laptop("GET", "/api/session")).data.user, null);
   assert.equal((await phone("GET", "/api/session")).data.user.email, phone.email);
 });
@@ -285,9 +373,9 @@ test("deleting an account deletes its pictures", async () => {
   const owner = await member();
   const { image } = (await make(owner)).data;
   await owner("PATCH", `/api/images/${image.id}`, { isPublic: true });
-  assert.equal((await owner("DELETE", "/api/me", { password: "correct horse" })).status, 204);
+  assert.equal((await owner("DELETE", "/api/me", { password: "correct horse 1" })).status, 204);
   assert.equal((await visitor()("GET", image.src)).status, 404);
-  assert.equal((await owner("POST", "/api/auth/login", { email: owner.email, password: "correct horse" })).status, 401);
+  assert.equal((await owner("POST", "/api/auth/login", { email: owner.email, password: "correct horse 1" })).status, 401);
 });
 
 test("requests from another website are refused", async () => {
