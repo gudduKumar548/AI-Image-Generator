@@ -2,7 +2,7 @@ const { createClient } = require("@libsql/client");
 const { config } = require("./config");
 const { HttpError } = require("./errors");
 
-const client = createClient({
+let client = createClient({
   url: config.databaseUrl,
   authToken: config.databaseToken,
 });
@@ -63,25 +63,51 @@ const schema = [
   )`,
 ];
 
-// Turns a failed connection into something the site owner can act on, without
-// showing the address or the token.
-function explain(error) {
-  console.error("Database start failed:", error);
+// What is wrong with the token, as far as its own text tells. Never the token.
+function tokenProblem(token) {
+  if (!token) return "token_missing";
+  const parts = token.split(".");
+  let claims;
+  try {
+    claims = JSON.parse(Buffer.from(parts[1], "base64url"));
+  } catch {
+    return "token_malformed";
+  }
+  if (parts.length !== 3 || Buffer.from(parts[2], "base64url").length < 64) return "token_cut_short";
+  if (claims.exp && claims.exp * 1000 < Date.now()) return "token_expired";
+  if (claims.a === "ro") return "token_read_only";
+  return "token_refused";
+}
+
+// Names a setup mistake that only a new deployment can fix, or nothing when
+// the failure may pass by itself.
+function setupProblem(error) {
   const text = `${error.code} ${error.message} ${error.cause?.message ?? ""}`;
-  let code = "database_error";
-  if (!config.databaseToken) code = "database_token_missing";
-  else if (/\b40[13]\b|unauthori[sz]ed|forbidden|\bjwt\b/i.test(text)) code = "database_token_refused";
-  else if (/\b404\b|not found|ENOTFOUND/i.test(text)) code = "database_not_found";
-  else if (/readonly|read-only|blocked/i.test(text)) code = "database_read_only";
-  return new HttpError(503, `The site's database is not available (${code}).`, code);
+  if (/\b40[13]\b|unauthori[sz]ed|forbidden|\bjwt\b|read-?only|blocked/i.test(text)) return tokenProblem(config.databaseToken);
+  if (/\b404\b|ENOTFOUND/i.test(text)) return "database_not_found";
+}
+
+async function start() {
+  try {
+    await client.batch(schema, "write");
+  } catch (error) {
+    console.error("Database start failed:", error);
+    const problem = config.fallbackUrl && setupProblem(error);
+    if (!problem) throw new HttpError(503, "The site's database is not answering. Try again in a minute.", "database");
+    // Guests can still make pictures while the owner corrects the settings.
+    config.accounts = false;
+    config.databaseProblem = problem;
+    client = createClient({ url: config.fallbackUrl });
+    await client.batch(schema, "write");
+  }
 }
 
 let ready;
 function init() {
   // A failed start is retried on the next request instead of being remembered.
-  ready ??= client.batch(schema, "write").catch((error) => {
+  ready ??= start().catch((error) => {
     ready = undefined;
-    throw explain(error);
+    throw error;
   });
   return ready;
 }
@@ -109,4 +135,4 @@ async function batch(statements) {
   );
 }
 
-module.exports = { all, get, run, batch };
+module.exports = { init, all, get, run, batch };

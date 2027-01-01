@@ -4,6 +4,7 @@ const express = require("express");
 const { config } = require("./config");
 const { styles, ratios } = require("./catalog");
 const { HttpError } = require("./errors");
+const db = require("./db");
 const auth = require("./auth");
 const images = require("./images");
 
@@ -54,6 +55,10 @@ function createApp() {
     res.set("Cache-Control", "no-store");
     next();
   });
+  api.use(async (_req, _res, next) => {
+    await db.init(); // settles whether accounts are on before anything asks
+    next();
+  });
   api.use(auth.loadUser);
   api.get("/session", async (req, res) => {
     res.json({
@@ -61,6 +66,7 @@ function createApp() {
       quota: await images.quotaStatus(req),
       limits: config.limits,
       accounts: config.accounts,
+      databaseProblem: config.databaseProblem,
       // The keyless endpoint takes one request at a time.
       parallel: config.image.key ? 4 : 1,
       styles: styles.map(({ id, name }) => ({ id, name })),

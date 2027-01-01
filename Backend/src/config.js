@@ -26,7 +26,9 @@ const config = {
   port: number(env.PORT, 3000),
   trustProxy: onVercel ? 1 : number(env.TRUST_PROXY, 0),
   databaseUrl: databaseUrl(),
-  databaseToken: pasted(env.TURSO_AUTH_TOKEN) || undefined,
+  // Used when the online database refuses the settings it was given.
+  fallbackUrl: onVercel && tursoUrl ? "file:/tmp/app.db" : undefined,
+  databaseToken: pasted(env.TURSO_AUTH_TOKEN).replace(/\s+/g, "") || undefined,
   accounts: !onVercel || Boolean(tursoUrl),
   limits: {
     member: number(env.MEMBER_DAILY_LIMIT, 40),
