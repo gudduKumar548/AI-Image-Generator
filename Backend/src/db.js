@@ -70,7 +70,7 @@ function explain(error) {
   const text = `${error.code} ${error.message} ${error.cause?.message ?? ""}`;
   let code = "database_error";
   if (!config.databaseToken) code = "database_token_missing";
-  else if (/\b40[13]\b|unauthori|forbidden|jwt|token/i.test(text)) code = "database_token_refused";
+  else if (/\b40[13]\b|unauthori[sz]ed|forbidden|\bjwt\b/i.test(text)) code = "database_token_refused";
   else if (/\b404\b|not found|ENOTFOUND/i.test(text)) code = "database_not_found";
   else if (/readonly|read-only|blocked/i.test(text)) code = "database_read_only";
   return new HttpError(503, `The site's database is not available (${code}).`, code);
