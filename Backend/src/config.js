@@ -37,7 +37,18 @@ function mail() {
 // Not a secret: it is part of every page with a Google button.
 const GOOGLE_CLIENT_ID = "";
 
+// Helps the owner see which email setting did not arrive. Never shows a value,
+// nor an unknown name: a password may have been typed into the name field.
+function mailProblem() {
+  if (mail()) return undefined;
+  const missing = [!gmail && "GMAIL_USER", !gmailPassword && "GMAIL_APP_PASSWORD"].filter(Boolean);
+  const known = ["GMAIL_USER", "GMAIL_APP_PASSWORD"];
+  const lookalike = Object.keys(env).some((name) => /g?mail/i.test(name) && !known.includes(name) && !["MAIL_FROM", "CHECK_MAIL_DOMAIN"].includes(name));
+  return `missing ${missing.join(" and ")}${lookalike ? ", but a similar name exists" : ""}`;
+}
+
 const config = {
+  mailProblem: mailProblem(),
   googleClientId: pasted(env.GOOGLE_CLIENT_ID) || GOOGLE_CLIENT_ID,
   // Without this, sign-up cannot prove that an email belongs to the person.
   mail: mail(),

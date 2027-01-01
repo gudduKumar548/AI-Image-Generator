@@ -70,6 +70,7 @@ function createApp() {
       limits: config.limits,
       accounts: config.accounts,
       mail: Boolean(config.mail),
+      mailProblem: config.mailProblem,
       googleClientId: config.accounts ? config.googleClientId : "",
       // With Google on, a password account needs an email that can be checked.
       passwordSignup: Boolean(config.mail) || !config.accounts || !config.googleClientId,
