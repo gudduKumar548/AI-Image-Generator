@@ -56,14 +56,6 @@ function drawHeader() {
     </div>`;
 }
 
-document.getElementById("footer").innerHTML = html`
-  <p>Pixora</p>
-  <nav aria-label="Footer">
-    <a href="/studio">Studio</a><a href="/explore">Explore</a>
-    <a href="https://github.com/gudduKumar548/AI-Image-Generator">Source code</a>
-    <a href="https://pollinations.ai">Images by Pollinations</a>
-  </nav>`;
-
 let leave; // what the current page wants done before it goes away
 
 async function show() {
