@@ -3,8 +3,14 @@ const { HttpError } = require("./errors");
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function requestFor({ prompt, width, height, seed }) {
-  const { key, model, safe, base } = config.image;
+// After the key is refused (usually an empty balance) the keyless endpoint is
+// used for a while, so the site slows down instead of stopping.
+const KEY_REST_MS = 10 * 60 * 1000;
+let keyRestsUntil = 0;
+const activeKey = () => (Date.now() < keyRestsUntil ? "" : config.image.key);
+
+function requestFor({ prompt, width, height, seed }, key) {
+  const { model, safe, base } = config.image;
   const params = new URLSearchParams({ model, width, height, seed });
   const headers = {};
   let url;
@@ -49,12 +55,13 @@ function explain(status, code, retryAfter) {
 }
 
 async function generate(options) {
-  const { url, headers } = requestFor(options);
+  let key = activeKey();
   const deadline = Date.now() + config.image.timeoutMs;
   const signal = AbortSignal.timeout(config.image.timeoutMs);
 
   try {
     for (let attempt = 1; ; attempt++) {
+      const { url, headers } = requestFor(options, key);
       const response = await fetch(url, { headers, signal });
       if (response.ok) {
         const bytes = Buffer.from(await response.arrayBuffer());
@@ -64,6 +71,12 @@ async function generate(options) {
       }
       const code = (await response.json().catch(() => null))?.error?.code;
       console.error(`Image service answered ${response.status} ${code ?? ""} (try ${attempt})`);
+
+      if (key && [401, 402, 403].includes(response.status)) {
+        keyRestsUntil = Date.now() + KEY_REST_MS;
+        key = "";
+        continue;
+      }
 
       // Short pauses are waited out here. Longer ones go back to the browser,
       // which shows a countdown instead of holding the connection open.
@@ -85,4 +98,4 @@ async function generate(options) {
   }
 }
 
-module.exports = { generate };
+module.exports = { generate, activeKey };

@@ -311,10 +311,10 @@ test("the daily limit holds under parallel requests", async () => {
 
 test("a failed picture is given back", async () => {
   const call = await member();
-  answer = (res) => res.writeHead(402).end();
+  answer = (res) => res.writeHead(400).end();
   const refused = await make(call);
-  assert.equal(refused.status, 503);
-  assert.equal(refused.data.code, "provider_refused");
+  assert.equal(refused.status, 422);
+  assert.equal(refused.data.code, "rejected");
   answer = (res) => res.end("<html>not a picture, sorry</html>");
   assert.equal((await make(call)).status, 502);
   assert.equal((await call("GET", "/api/session")).data.quota.left, 5);
@@ -330,7 +330,7 @@ test("a busy image service is tried again", async () => {
 
 test("a long wait is handed to the browser, and the picture given back", async () => {
   const call = await member();
-  answer = (res) => res.writeHead(402, { "retry-after": "22" }).end('{"error":{"code":"FREE_LIMIT"}}');
+  answer = (res) => res.writeHead(429, { "retry-after": "22" }).end();
   const res = await make(call);
   assert.deepEqual([res.status, res.data.code, res.headers.get("retry-after")], [503, "busy", "22"]);
   assert.equal(asked.length, 1);
@@ -449,4 +449,21 @@ test("unknown pages and broken JSON get proper errors", async () => {
   assert.equal((await call("GET", "/studio")).status, 200);
   const res = await fetch(`${origin}/api/images`, { method: "POST", headers: { "content-type": "application/json" }, body: "{" });
   assert.equal(res.status, 400);
+});
+
+// Keep this one last: afterwards the key rests for ten minutes.
+test("an empty balance falls back to the keyless service", async () => {
+  const call = await member();
+  assert.equal((await call("GET", "/api/session")).data.parallel, 4);
+  answer = (res) => (asked.at(-1).key ? res.writeHead(402).end('{"error":{"code":"PAYMENT_REQUIRED"}}') : res.end(JPEG));
+  assert.equal((await make(call)).status, 201);
+  assert.deepEqual(asked.map((a) => a.key), ["Bearer sk_test", undefined]);
+  assert.match(asked[1].url.pathname, /^\/prompt\//);
+  await make(call);
+  assert.equal(asked.length, 3); // the key is not tried again straight away
+  assert.equal((await call("GET", "/api/session")).data.parallel, 1);
+
+  answer = (res) => res.writeHead(402, { "retry-after": "22" }).end('{"error":{"code":"FREE_LIMIT"}}');
+  const busy = await make(call);
+  assert.deepEqual([busy.status, busy.data.code, busy.headers.get("retry-after")], [503, "busy", "22"]);
 });

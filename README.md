@@ -35,7 +35,7 @@ All optional. Copy `Backend/.env.example` to `Backend/.env` to change them.
 
 | Variable | What it is for |
 |---|---|
-| `POLLINATIONS_API_KEY` | Secret key (`sk_...`) from https://enter.pollinations.ai/keys. **Recommended.** Without it, Pollinations allows one picture every 45 seconds per network and adds its watermark. |
+| `POLLINATIONS_API_KEY` | Secret key (`sk_...`) from https://enter.pollinations.ai/keys. **Recommended.** Without it, Pollinations allows one picture every 45 seconds per network and adds its watermark. If the key runs out of balance, the site switches to the keyless service by itself. |
 | `IMAGE_MODEL` | Pollinations model, `flux` by default |
 | `IMAGE_SAFE` | Safety checks sent with a key, `sexual` by default |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Online database, needed for accounts on Vercel |

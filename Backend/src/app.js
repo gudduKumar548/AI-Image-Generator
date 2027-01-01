@@ -7,6 +7,7 @@ const { HttpError } = require("./errors");
 const db = require("./db");
 const auth = require("./auth");
 const images = require("./images");
+const { activeKey } = require("./provider");
 
 const PUBLIC = path.join(__dirname, "..", "public");
 const PAGES = ["/", "/studio", "/explore", "/library", "/login", "/forgot", "/signup", "/settings"];
@@ -76,7 +77,7 @@ function createApp() {
       passwordSignup: Boolean(config.mail) || !config.accounts || !config.googleClientId,
       databaseProblem: config.databaseProblem,
       // The keyless endpoint takes one request at a time.
-      parallel: config.image.key ? 4 : 1,
+      parallel: activeKey() ? 4 : 1,
       styles: styles.map(({ id, name }) => ({ id, name })),
       ratios,
     });
