@@ -39,6 +39,7 @@ All optional. Copy `Backend/.env.example` to `Backend/.env` to change them.
 | `IMAGE_MODEL` | Pollinations model, `flux` by default |
 | `IMAGE_SAFE` | Safety checks sent with a key, `sexual` by default |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Online database, needed for accounts on Vercel |
+| `GOOGLE_CLIENT_ID` | Turns on "Continue with Google". Web client ID from [Google Cloud](https://console.cloud.google.com/apis/credentials), with the site's address under Authorized JavaScript origins. |
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Sends the codes for new accounts and forgotten passwords. Get the [app password](https://myaccount.google.com/apppasswords) from Google. Without these, nobody checks that an email is real. |
 | `MEMBER_DAILY_LIMIT`, `GUEST_DAILY_LIMIT` | Pictures a day, 40 and 4 by default |
 | `TRUST_PROXY` | Number of proxies in front of the app. Not needed on Vercel. |

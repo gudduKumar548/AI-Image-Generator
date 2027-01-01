@@ -98,9 +98,30 @@ function setupProblem(error) {
   if (/\b404\b|ENOTFOUND/i.test(text)) return "database_not_found";
 }
 
+// Columns added after the first release, for databases that already exist.
+async function addColumns() {
+  const { rows } = await client.execute("SELECT name FROM pragma_table_info('users')");
+  const have = new Set(rows.map((row) => row.name));
+  for (const [name, type] of [["google_id", "TEXT"], ["email_verified", "INTEGER NOT NULL DEFAULT 0"]]) {
+    if (have.has(name)) continue;
+    try {
+      await client.execute(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
+    } catch (error) {
+      // Another server that started at the same moment was faster.
+      if (!/duplicate column/i.test(error.message)) throw error;
+    }
+  }
+  await client.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_google ON users (google_id)");
+}
+
+async function prepare() {
+  await client.batch(schema, "write");
+  await addColumns();
+}
+
 async function start() {
   try {
-    await client.batch(schema, "write");
+    await prepare();
   } catch (error) {
     console.error("Database start failed:", error);
     const problem = config.fallbackUrl && setupProblem(error);
@@ -109,7 +130,7 @@ async function start() {
     config.accounts = false;
     config.databaseProblem = problem;
     client = createClient({ url: config.fallbackUrl });
-    await client.batch(schema, "write");
+    await prepare();
   }
 }
 

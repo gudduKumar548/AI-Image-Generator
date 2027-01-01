@@ -7,6 +7,7 @@ const { config } = require("./config");
 const { HttpError } = require("./errors");
 const { checkEmail, checkPassword } = require("./checks");
 const { sendCode } = require("./mail");
+const { readCredential } = require("./google");
 
 const scrypt = promisify(crypto.scrypt);
 const SCRYPT = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
@@ -27,6 +28,10 @@ async function hashPassword(password) {
 const dummyHash = hashPassword(crypto.randomBytes(16).toString("hex"));
 
 async function passwordMatches(password, stored) {
+  if (!stored) {
+    await scrypt(password, "no password", 32, SCRYPT); // same time as a real check
+    return false;
+  }
   const [salt, key] = stored.split(".").map((part) => Buffer.from(part, "base64"));
   return crypto.timingSafeEqual(await scrypt(password, salt, 32, SCRYPT), key);
 }
@@ -59,7 +64,7 @@ async function loadUser(req, _res, next) {
   const token = config.accounts && readCookie(req);
   if (token) {
     req.user = await db.get(
-      `SELECT u.id, u.name, u.email FROM sessions s JOIN users u ON u.id = s.user_id
+      `SELECT u.id, u.name, u.email, u.password_hash <> '' AS has_password FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ? AND s.expires_at > ?`,
       [sha256(token), Date.now()],
     );
@@ -141,19 +146,46 @@ async function useCode(req, purpose) {
   return row;
 }
 
-async function createUser(req, res, { name, email, passwordHash }) {
+async function createUser(req, res, { name, email, passwordHash = "", googleId = null, verified = false }) {
   const id = crypto.randomUUID();
   const added = await db.run(
-    `INSERT INTO users (id, name, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT (email) DO NOTHING`,
-    [id, name, email, passwordHash, Date.now()],
+    `INSERT INTO users (id, name, email, password_hash, google_id, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT DO NOTHING`,
+    [id, name, email, passwordHash, googleId, verified ? 1 : 0, Date.now()],
   );
   if (!added) throw new HttpError(409, "That email already has an account. Log in instead.");
   await startSession(req, res, id);
   res.status(201).json({ user: { name, email } });
 }
 
+router.post("/auth/google", async (req, res) => {
+  if (!config.googleClientId) throw new HttpError(503, "Google login is not set up on this site yet.");
+  await limitTries(`google:${sha256(req.ip)}`, 30, 15);
+  const { googleId, email, name, ownsMailbox } = await readCredential(req.body.credential);
+
+  let user = await db.get("SELECT id FROM users WHERE google_id = ?", [googleId]);
+  if (!user) {
+    user = await db.get("SELECT id, google_id, email_verified FROM users WHERE email = ?", [email]);
+    if (!user) return createUser(req, res, { name, email, googleId, verified: true });
+    if (user.google_id || !ownsMailbox) throw new HttpError(409, "That email already has an account. Log in with its password.");
+    // Nobody checked who made an unverified account. The mailbox's owner takes
+    // it over, and the password and logins of whoever made it stop working.
+    await db.batch([
+      ["UPDATE users SET google_id = ?, email_verified = 1 WHERE id = ?", [googleId, user.id]],
+      ...(user.email_verified
+        ? []
+        : [
+            ["UPDATE users SET password_hash = '' WHERE id = ?", [user.id]],
+            ["DELETE FROM sessions WHERE user_id = ?", [user.id]],
+          ]),
+    ]);
+  }
+  await startSession(req, res, user.id);
+  res.status(204).end();
+});
+
 router.post("/auth/signup", async (req, res) => {
+  if (config.googleClientId && !config.mail) throw new HttpError(403, "New accounts are made with Google. Use the Google button.");
   await limitTries(`signup:${sha256(req.ip)}`, 20, 60);
   const name = checkName(req.body.name);
   const email = await checkEmail(req.body.email, { lookup: config.checkMailDomain });
@@ -167,7 +199,7 @@ router.post("/auth/signup", async (req, res) => {
 
 router.post("/auth/verify", async (req, res) => {
   const row = await useCode(req, "signup");
-  await createUser(req, res, { name: row.name, email: row.email, passwordHash: row.password_hash });
+  await createUser(req, res, { name: row.name, email: row.email, passwordHash: row.password_hash, verified: true });
 });
 
 router.post("/auth/forgot", async (req, res) => {
@@ -184,7 +216,7 @@ router.post("/auth/reset", async (req, res) => {
   const user = await db.get("SELECT id FROM users WHERE email = ?", [email]);
   if (!user) throw new HttpError(400, "That account no longer exists.");
   await db.batch([
-    ["UPDATE users SET password_hash = ? WHERE id = ?", [await hashPassword(password), user.id]],
+    ["UPDATE users SET password_hash = ?, email_verified = 1 WHERE id = ?", [await hashPassword(password), user.id]],
     ["DELETE FROM sessions WHERE user_id = ?", [user.id]],
   ]);
   await startSession(req, res, user.id);
@@ -230,7 +262,11 @@ router.post("/me/password", requireUser, async (req, res) => {
 });
 
 router.delete("/me", requireUser, async (req, res) => {
-  await checkCurrentPassword(req);
+  if (req.user.has_password) {
+    await checkCurrentPassword(req);
+  } else if (text(req.body.email).trim().toLowerCase() !== req.user.email) {
+    throw new HttpError(400, "That is not the email of this account.");
+  }
   const { id } = req.user;
   const mine = "(SELECT id FROM images WHERE user_id = ?)";
   await db.batch([

@@ -18,8 +18,11 @@ function securityHeaders(_req, res, next) {
   res.set({
     "Content-Security-Policy": [
       "default-src 'self'",
+      "script-src 'self' https://accounts.google.com/gsi/client",
+      "connect-src 'self' https://accounts.google.com/gsi/",
+      "frame-src https://accounts.google.com/gsi/",
       "img-src 'self' data: blob:",
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style",
       "font-src https://fonts.gstatic.com",
       "base-uri 'none'",
       "form-action 'self'",
@@ -62,11 +65,14 @@ function createApp() {
   api.use(auth.loadUser);
   api.get("/session", async (req, res) => {
     res.json({
-      user: req.user ? { name: req.user.name, email: req.user.email } : null,
+      user: req.user ? { name: req.user.name, email: req.user.email, hasPassword: Boolean(req.user.has_password) } : null,
       quota: await images.quotaStatus(req),
       limits: config.limits,
       accounts: config.accounts,
       mail: Boolean(config.mail),
+      googleClientId: config.accounts ? config.googleClientId : "",
+      // With Google on, a password account needs an email that can be checked.
+      passwordSignup: Boolean(config.mail) || !config.accounts || !config.googleClientId,
       databaseProblem: config.databaseProblem,
       // The keyless endpoint takes one request at a time.
       parallel: config.image.key ? 4 : 1,

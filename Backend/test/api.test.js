@@ -197,6 +197,63 @@ test("with email set up, accounts need the emailed code", async () => {
   }
 });
 
+test("Google login creates, finds and takes over accounts", async () => {
+  const crypto = require("node:crypto");
+  const { config } = require("../src/config");
+  const google = require("../src/google");
+  const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const original = google.client.getFederatedSignonCertsAsync;
+  google.client.getFederatedSignonCertsAsync = async () => ({ certs: { k1: publicKey.export({ type: "spki", format: "pem" }) } });
+  config.googleClientId = "our-site";
+  const b64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const token = (claims, key = privateKey) => {
+    const now = Math.floor(Date.now() / 1000);
+    const head = `${b64({ alg: "RS256", kid: "k1" })}.${b64({
+      iss: "https://accounts.google.com", aud: "our-site", iat: now, exp: now + 600,
+      sub: "g1", email: "google.one@gmail.com", email_verified: true, name: "G One", ...claims,
+    })}`;
+    return `${head}.${crypto.sign("sha256", Buffer.from(head), key).toString("base64url")}`;
+  };
+  const enter = (call, claims, key) => call("POST", "/api/auth/google", { credential: token(claims, key) });
+  try {
+    const call = visitor();
+    const stranger = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
+    assert.equal((await enter(call, {}, stranger)).status, 401);
+    assert.equal((await enter(call, { aud: "another-site" })).status, 401);
+    assert.equal((await enter(call, { exp: 1000, iat: 900 })).status, 401);
+    assert.equal((await enter(call, { email_verified: false })).status, 401);
+    assert.equal((await call("POST", "/api/auth/google", {})).status, 401);
+
+    assert.equal((await enter(call, {})).status, 201);
+    const { user } = (await call("GET", "/api/session")).data;
+    assert.deepEqual(user, { name: "G One", email: "google.one@gmail.com", hasPassword: false });
+    assert.equal((await enter(visitor(), {})).status, 204); // second time: same account
+    for (const password of ["", "no password"]) {
+      assert.equal((await visitor()("POST", "/api/auth/login", { email: user.email, password })).status, 401);
+    }
+
+    // No unchecked emails while Google is on.
+    const form = { name: "X", email: "fake.person@gmail.com", password: "blue kite 42" };
+    assert.equal((await visitor()("POST", "/api/auth/signup", form)).status, 403);
+
+    // Someone signed up earlier with an address that is not theirs.
+    config.googleClientId = "";
+    const squatter = visitor();
+    await squatter("POST", "/api/auth/signup", { ...form, email: "victim.one@gmail.com" });
+    config.googleClientId = "our-site";
+    const owner = visitor();
+    assert.equal((await enter(owner, { sub: "g2", email: "victim.one@gmail.com" })).status, 204);
+    assert.equal((await squatter("GET", "/api/session")).data.user, null);
+    assert.equal((await squatter("POST", "/api/auth/login", { ...form, email: "victim.one@gmail.com" })).status, 401);
+
+    assert.equal((await owner("DELETE", "/api/me", { email: "wrong@gmail.com" })).status, 400);
+    assert.equal((await owner("DELETE", "/api/me", { email: "victim.one@gmail.com" })).status, 204);
+  } finally {
+    config.googleClientId = "";
+    google.client.getFederatedSignonCertsAsync = original;
+  }
+});
+
 test("repeated wrong passwords are stopped", async () => {
   const call = visitor();
   for (let i = 0; i < 10; i++) {

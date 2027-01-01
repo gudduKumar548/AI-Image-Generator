@@ -240,6 +240,9 @@ blockquote::before { content: "“"; } blockquote::after { content: "”"; }
 .entry { display: grid; grid-template-columns: 1fr 1fr; min-height: calc(100dvh - 66px); background: url("/art/train.jpg") 50% / cover no-repeat #4a120b; }
 .entry > div { grid-column: 2; display: grid; align-content: center; gap: 16px; padding: 40px clamp(20px, 6vw, 100px); background: var(--bg); }
 .entry form, .settings form { display: grid; gap: 16px; }
+.google { min-height: 44px; color-scheme: light; }
+.or { display: flex; align-items: center; gap: 14px; color: var(--soft); font-size: 14px; }
+.or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 .narrow { width: min(100% - 32px, 620px); margin: auto; padding-block: clamp(32px, 5vw, 64px); }
 .settings > * + * { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--line); }
 .settings .button { justify-self: start; }

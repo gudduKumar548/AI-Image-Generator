@@ -34,7 +34,11 @@ function mail() {
   };
 }
 
+// Not a secret: it is part of every page with a Google button.
+const GOOGLE_CLIENT_ID = "";
+
 const config = {
+  googleClientId: pasted(env.GOOGLE_CLIENT_ID) || GOOGLE_CLIENT_ID,
   // Without this, sign-up cannot prove that an email belongs to the person.
   mail: mail(),
   checkMailDomain: env.CHECK_MAIL_DOMAIN !== "off",

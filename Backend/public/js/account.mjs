@@ -9,17 +9,63 @@ function nextPage() {
 const field = (label, name, type, attributes) => html`<div class="field">
   <label for="${name}">${label}</label><input id="${name}" name="${name}" type="${type}" ${attributes}></div>`;
 
-function entry(root, { title, intro, fields, button, url, other }) {
+// ---- Google button ----------------------------------------------------------
+let googleReady;
+function loadGoogle() {
+  googleReady ??= new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.onload = () => {
+      window.google.accounts.id.initialize({
+        client_id: session.googleClientId,
+        callback: async ({ credential }) => {
+          const next = nextPage();
+          try {
+            await api("POST", "/auth/google", { credential });
+            await enter(next);
+          } catch (error) {
+            showError(error);
+          }
+        },
+      });
+      resolve();
+    };
+    script.onerror = () => {
+      script.remove();
+      googleReady = undefined;
+      reject();
+    };
+    document.head.append(script);
+  });
+  return googleReady;
+}
+
+async function googleButton(holder) {
+  try {
+    await loadGoogle();
+    window.google.accounts.id.renderButton(holder, {
+      theme: "outline", size: "large", text: "continue_with", width: Math.min(400, holder.clientWidth),
+    });
+  } catch {
+    holder.textContent = "The Google button could not load. Turn off your ad blocker for this page and reload.";
+  }
+}
+
+function entry(root, { title, intro, fields, button, url, other, password = true }) {
   if (session.user) return go(nextPage(), { replace: true });
+  const google = session.googleClientId && url !== "/auth/forgot";
   root.innerHTML = html`<section class="entry"><div>
     <h1>${title}</h1><p>${intro}</p>
-    <form>${fields}<p class="problem" role="alert"></p><button class="button primary big">${button}</button></form>
+    ${google && html`<div class="google"></div>${password && html`<p class="or">or with your email</p>`}`}
+    ${password && html`<form>${fields}<p class="problem" role="alert"></p><button class="button primary big">${button}</button></form>`}
     <p class="hint">${other}</p>
   </div></section>`;
   if (!session.accounts) {
-    root.querySelector("form").outerHTML = html`<p class="problem">Accounts are not set up on this site yet. You can still <a href="/studio">make pictures as a guest</a>.</p>`;
+    root.querySelector(".entry form").outerHTML = html`<p class="problem">Accounts are not set up on this site yet. You can still <a href="/studio">make pictures as a guest</a>.</p>`;
     return;
   }
+  if (google) googleButton(root.querySelector(".google"));
+  if (!password) return;
   onSubmit(root.querySelector("form"), async (data) => {
     const answer = await api("POST", url, data);
     if (answer?.id) return askCode(root, { id: answer.id, data, url, next: nextPage() });
@@ -88,6 +134,7 @@ export const forgot = (root) => entry(root, {
 });
 
 export const signup = (root) => entry(root, {
+  password: session.passwordSignup,
   title: "Create your account",
   intro: `Get ${session.limits.member} pictures a day, all saved in a private library.`,
   fields: html`${field("Name", "name", "text", html`autocomplete="name" required maxlength="40"`)}${email}
@@ -104,31 +151,34 @@ export function settings(root) {
       <p class="hint">Shown next to pictures you publish.</p>
       ${field("Name", "name", "text", html`value="${session.user.name}" autocomplete="name" required maxlength="40"`)}
       <p class="problem" role="alert"></p><button class="button">Save name</button></form>
-    <form id="password-form"><h2>Password</h2>
+    ${!session.user.hasPassword && html`<div><h2>Login</h2><p class="hint">You log in with Google as ${session.user.email}.</p></div>`}
+    ${session.user.hasPassword && html`<form id="password-form"><h2>Password</h2>
       <p class="hint">Changing it logs you out on your other devices.</p>
       <input type="email" autocomplete="username" value="${session.user.email}" hidden>
       ${field("Current password", "password", "password", html`autocomplete="current-password" required`)}
       ${field("New password", "newPassword", "password", html`autocomplete="new-password" required minlength="8" maxlength="200"`)}
-      <p class="problem" role="alert"></p><button class="button">Change password</button></form>
+      <p class="problem" role="alert"></p><button class="button">Change password</button></form>`}
     <div><h2>Delete account</h2>
       <p class="hint">Removes your account, your likes and every picture you made.</p>
       <button class="button danger" id="delete-account">Delete account</button></div>
   </section>`;
 
   onSubmit(root.querySelector("#name-form"), async (data) => {
-    session.user = (await api("PATCH", "/me", data)).user;
+    Object.assign(session.user, (await api("PATCH", "/me", data)).user);
     dispatchEvent(new Event("session"));
     toast("Name saved");
   });
   const passwordForm = root.querySelector("#password-form");
-  onSubmit(passwordForm, async (data) => {
+  if (passwordForm) onSubmit(passwordForm, async (data) => {
     await api("POST", "/me/password", data);
     passwordForm.reset();
     toast("Password changed");
   });
   root.querySelector("#delete-account").onclick = async () => {
     const data = await ask(html`<h2>Delete your account?</h2><p>Your pictures cannot be brought back.</p>
-      ${field("Your password", "password", "password", html`autocomplete="current-password" required`)}
+      ${session.user.hasPassword
+        ? field("Your password", "password", "password", html`autocomplete="current-password" required`)
+        : field(`Type ${session.user.email} to confirm`, "email", "email", html`autocomplete="off" required`)}
       <div class="row"><button class="button danger-fill" value="yes">Delete everything</button></div>`);
     if (!data) return;
     try {
