@@ -21,11 +21,11 @@ export function home(root) {
       </div>
     </section>
     <section class="band sentence">
-      <div><h2>One sentence, ten styles</h2>
+      <div><h2>One sentence, many styles</h2>
         <blockquote>${sameSentence.prompt}</blockquote>
         <p>Choose a style and the words stay yours. “As written” adds nothing at all.</p></div>
       <figure><img src="/art/style-${sameSentence.start}.jpg" alt="${sameSentence.prompt}" width="1024" height="1024"></figure>
-      <div class="choices">${session.styles.map((s) => html`<label class="choice"><input type="radio" name="sample" value="${s.id}"
+      <div class="choices">${session.styles.filter((s) => sameSentence.styles.includes(s.id)).map((s) => html`<label class="choice"><input type="radio" name="sample" value="${s.id}"
         ${s.id === sameSentence.start ? html`checked` : ""}><span>${s.name}</span></label>`)}</div>
     </section>
     <section class="band latest" hidden><div class="head"><h2>Fresh from the gallery</h2><a href="/explore">See all</a></div><div class="list"></div></section>

@@ -230,6 +230,20 @@ test("publish, explore, like, search and unpublish", async () => {
   assert.equal((await fan("GET", "/api/images?filter=liked")).data.images.length, 0);
 });
 
+test("most liked puts liked pictures first, also in a search", async () => {
+  const owner = await member();
+  const ids = [];
+  for (const prompt of ["heron one", "heron two"]) {
+    const { image } = (await make(owner, { prompt })).data;
+    await owner("PATCH", `/api/images/${image.id}`, { isPublic: true });
+    ids.push(image.id);
+  }
+  await owner("PUT", `/api/images/${ids[0]}/like`);
+  const order = async (sort) => (await owner("GET", `/api/explore?q=heron&sort=${sort}`)).data.images.map((i) => i.id);
+  assert.deepEqual(await order("top"), ids);
+  assert.deepEqual(await order("new"), ids.toReversed());
+});
+
 test("three reports take a picture out of the gallery", async () => {
   const owner = await member();
   const { image } = (await make(owner)).data;
