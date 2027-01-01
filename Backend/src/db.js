@@ -1,5 +1,6 @@
 const { createClient } = require("@libsql/client");
 const { config } = require("./config");
+const { HttpError } = require("./errors");
 
 const client = createClient({
   url: config.databaseUrl,
@@ -62,12 +63,25 @@ const schema = [
   )`,
 ];
 
+// Turns a failed connection into something the site owner can act on, without
+// showing the address or the token.
+function explain(error) {
+  console.error("Database start failed:", error);
+  const text = `${error.code} ${error.message} ${error.cause?.message ?? ""}`;
+  let code = "database_error";
+  if (!config.databaseToken) code = "database_token_missing";
+  else if (/\b40[13]\b|unauthori|forbidden|jwt|token/i.test(text)) code = "database_token_refused";
+  else if (/\b404\b|not found|ENOTFOUND/i.test(text)) code = "database_not_found";
+  else if (/readonly|read-only|blocked/i.test(text)) code = "database_read_only";
+  return new HttpError(503, `The site's database is not available (${code}).`, code);
+}
+
 let ready;
 function init() {
   // A failed start is retried on the next request instead of being remembered.
   ready ??= client.batch(schema, "write").catch((error) => {
     ready = undefined;
-    throw error;
+    throw explain(error);
   });
   return ready;
 }

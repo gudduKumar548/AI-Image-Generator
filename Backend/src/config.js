@@ -8,8 +8,12 @@ const number = (value, fallback) => {
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 };
 
+// Values pasted into a dashboard often bring spaces or quotes along.
+const pasted = (value) => (value || "").trim().replace(/^(["'])(.*)\1$/, "$2").trim();
+const tursoUrl = pasted(env.TURSO_DATABASE_URL);
+
 function databaseUrl() {
-  if (env.TURSO_DATABASE_URL) return env.TURSO_DATABASE_URL;
+  if (tursoUrl) return tursoUrl;
   // Only /tmp is writable on Vercel, and it does not last. It is good enough
   // for counting daily usage, not for accounts (see `accounts` below).
   if (onVercel) return "file:/tmp/app.db";
@@ -22,14 +26,14 @@ const config = {
   port: number(env.PORT, 3000),
   trustProxy: onVercel ? 1 : number(env.TRUST_PROXY, 0),
   databaseUrl: databaseUrl(),
-  databaseToken: env.TURSO_AUTH_TOKEN || undefined,
-  accounts: !onVercel || Boolean(env.TURSO_DATABASE_URL),
+  databaseToken: pasted(env.TURSO_AUTH_TOKEN) || undefined,
+  accounts: !onVercel || Boolean(tursoUrl),
   limits: {
     member: number(env.MEMBER_DAILY_LIMIT, 40),
     guest: number(env.GUEST_DAILY_LIMIT, 4),
   },
   image: {
-    key: env.POLLINATIONS_API_KEY || "",
+    key: pasted(env.POLLINATIONS_API_KEY),
     model: env.IMAGE_MODEL || "flux",
     safe: env.IMAGE_SAFE ?? "sexual",
     // Overridden by the tests so they never touch the network.
