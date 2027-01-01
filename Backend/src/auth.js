@@ -111,21 +111,19 @@ router.use(["/auth", "/me"], (_req, _res, next) => {
 
 // Emails a code and returns the id of the request it belongs to. The id stays
 // in the browser that asked, so nobody else's request can use the code.
-async function startCode(req, { purpose, email, name = null, passwordHash = null, send = true }) {
+async function startCode(req, { purpose, email, name = null, passwordHash = null }) {
   await limitTries(`code:${sha256(req.ip)}`, 20, 60);
   await limitTries(`code:${sha256(email)}`, 5, 60);
   const id = crypto.randomUUID();
-  if (send) {
-    const code = String(crypto.randomInt(1_000_000)).padStart(6, "0");
-    await db.batch([
-      ["DELETE FROM codes WHERE expires_at < ?", [Date.now()]],
-      [
-        "INSERT INTO codes (id, purpose, email, name, password_hash, code_hash, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        [id, purpose, email, name, passwordHash, sha256(id + code), Date.now() + CODE_MS],
-      ],
-    ]);
-    await sendCode(email, code, purpose);
-  }
+  const code = String(crypto.randomInt(1_000_000)).padStart(6, "0");
+  await db.batch([
+    ["DELETE FROM codes WHERE expires_at < ?", [Date.now()]],
+    [
+      "INSERT INTO codes (id, purpose, email, name, password_hash, code_hash, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      [id, purpose, email, name, passwordHash, sha256(id + code), Date.now() + CODE_MS],
+    ],
+  ]);
+  await sendCode(email, code, purpose);
   return id;
 }
 
@@ -205,9 +203,12 @@ router.post("/auth/verify", async (req, res) => {
 router.post("/auth/forgot", async (req, res) => {
   if (!config.mail) throw new HttpError(503, "Password reset is not set up on this site yet.");
   const email = await checkEmail(req.body.email, { lookup: false });
-  // The answer is the same whether or not the account exists.
-  const send = Boolean(await db.get("SELECT 1 FROM users WHERE email = ?", [email]));
-  res.status(202).json({ id: await startCode(req, { purpose: "reset", email, send }) });
+  await limitTries(`forgot:${sha256(req.ip)}`, 20, 60);
+  // Said openly, as sign-up does: people waited for an email that never came.
+  if (!(await db.get("SELECT 1 FROM users WHERE email = ?", [email]))) {
+    throw new HttpError(404, "No account uses this email. Check the spelling, or create an account.");
+  }
+  res.status(202).json({ id: await startCode(req, { purpose: "reset", email }) });
 });
 
 router.post("/auth/reset", async (req, res) => {

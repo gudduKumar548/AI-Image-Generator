@@ -83,8 +83,7 @@ function askCode(root, { id, data, url, next }) {
   const reset = url === "/auth/forgot";
   root.innerHTML = html`<section class="entry"><div>
     <h1>Check your email</h1>
-    <p>${reset ? html`If <strong>${data.email}</strong> has an account, a 6-digit code is on its way.`
-      : html`We sent a 6-digit code to <strong>${data.email}</strong>.`} Look in spam too. It works for 15 minutes.</p>
+    <p>We sent a 6-digit code to <strong>${data.email}</strong>. Look in spam too. It works for 15 minutes.</p>
     <form>${field("Code", "code", "text", html`inputmode="numeric" autocomplete="one-time-code" required pattern="\\s*(\\d\\s*){6}" title="6 digits" maxlength="12"`)}
       ${reset && newPassword("New password")}
       <p class="problem" role="alert"></p><button class="button primary big">${reset ? "Set new password" : "Create account"}</button></form>

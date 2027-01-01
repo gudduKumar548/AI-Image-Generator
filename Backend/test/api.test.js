@@ -183,9 +183,9 @@ test("with email set up, accounts need the emailed code", async () => {
     for (let i = 0; i < 5; i++) await guess("POST", "/api/auth/verify", { id: other.id, code: wrong(lastCode()) });
     assert.equal((await guess("POST", "/api/auth/verify", { id: other.id, code: lastCode() })).status, 400);
 
-    // Forgotten password: same answer for unknown emails, but no mail.
+    // Forgotten password: an unknown email is told so, and gets no mail.
     const count = mails.length;
-    assert.equal((await guess("POST", "/api/auth/forgot", { email: "nobody.here@example.com" })).status, 202);
+    assert.equal((await guess("POST", "/api/auth/forgot", { email: "nobody.here@example.com" })).status, 404);
     assert.equal(mails.length, count);
     const reset = (await guess("POST", "/api/auth/forgot", { email: person.email })).data;
     assert.equal((await guess("POST", "/api/auth/reset", { id: reset.id, code: lastCode(), password: "green boat 77" })).status, 204);
