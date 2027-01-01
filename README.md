@@ -1,146 +1,75 @@
-# 🪄 AI Image Generator
-https://ai-image-generator-two-tau.vercel.app/
-**Transform your imagination into stunning visuals with AI Image Generator**
+# AI Image Generator
 
-[![MIT License](https://img.shields.io/badge/License-MIT-purple.svg)](https://github.com/gudduKumar548/AI-Image-Generator/blob/main/Backend/LICENSE)
-[![Node.js](https://img.shields.io/badge/Node.js-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
-[![Express](https://img.shields.io/badge/Express-000000?logo=express&logoColor=white)](https://expressjs.com)
-[![Pollinations AI](https://img.shields.io/badge/Powered%20by-Pollinations%20AI-blueviolet)](https://pollinations.ai)
-[![Free](https://img.shields.io/badge/API-Free%20%26%20No%20Key%20Required-brightgreen)]()
+Describe a picture, pick a style and a shape, and get it in seconds. Keep your
+pictures in a private library, or publish them to a shared gallery.
 
----
+Live: https://ai-image-generator-two-tau.vercel.app/
 
-## 🌟 Overview
+## What it does
 
-A full-stack AI image generation web app, Where a user Just type a prompt, pick a style and aspect ratio, and watch your imagination come to life — completely **free**, no API key required.
+- **Studio**: ten styles, five shapes, up to four pictures at once, and a seed to get the same picture again. Pictures keep developing while you visit other pages.
+- **Accounts**: sign up, log in, change your name or password, delete your account and everything in it.
+- **Library**: every picture you make is saved and private. Search it, filter it, download, delete.
+- **Explore**: pictures people chose to publish, newest or most liked, with search, likes, reports and link previews.
+- **Guests** can make a few pictures a day without an account. Nothing of theirs is stored.
+- Light and dark theme, phone to desktop.
 
----
+## Run it
 
-## ✨ Features
+Needs Node.js 20 or newer.
 
-| Feature | Description |
-|---|---|
-| 🎨 **Text to Image** | Generate images from any text prompt |
-| 🖼️ **Multiple Styles** | Flux, Flux Realism, Flux Anime, Flux 3D, Turbo |
-| 📐 **Aspect Ratios** | Square (1:1), Landscape (16:9), Portrait (9:16) |
-| 🔢 **Batch Generation** | Generate up to 4 images at once |
-| 🎲 **Random Prompts** | Get inspired with random example prompts |
-| 🌙 **Theme Toggle** | Switch between dark and light mode |
-| 💾 **Download Images** | Save your generated images instantly |
-| 🔒 **Secure Backend** | API calls never exposed to the browser |
-| 💸 **100% Free** | No API key, no credits, no signup needed |
-
----
-
-## 🛠️ Tech Stack
-
-![HTML](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
-![CSS](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)
-![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
-![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
-![Express](https://img.shields.io/badge/Express-000000?style=for-the-badge&logo=express&logoColor=white)
-
----
-
-## 📁 Project Structure
-
-```
-Backend/
-├── 📂 public/
-│   ├── 🌐 index.html      # Frontend UI
-│   ├── 🎨 style.css       # Styles & animations
-│   └── ⚙️  app.js          # Frontend logic
-├── 🖥️  server.js           # Express backend & API proxy
-├── 📦 package.json
-├── 🚀 vercel.json         # Vercel deployment config
-├── 📄 LICENSE
-└── 🔒 .gitignore
-```
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-- [Node.js](https://nodejs.org) installed on your machine
-
-### Installation
-
-**1. Clone the repo:**
 ```bash
 git clone https://github.com/gudduKumar548/AI-Image-Generator.git
-```
-
-**2. Go into the Backend folder:**
-```bash
 cd AI-Image-Generator/Backend
-```
-
-**3. Install dependencies:**
-```bash
 npm install
-```
-
-**4. Start the server:**
-```bash
 npm start
 ```
 
-**5. Open your browser:**
-```
-http://localhost:3000
-```
+Open http://localhost:3000. The database is a file in `Backend/data`, created on first start.
 
-> ✅ No `.env` file or API key needed — just install and run!
+`npm run dev` restarts on changes. `npm test` runs the API tests, which need no network.
 
----
+## Settings
 
-## 🌐 How It Works
+All optional. Copy `Backend/.env.example` to `Backend/.env` to change them.
 
-```
-User types prompt
-      ↓
-Frontend (app.js)
-      ↓
-POST /api/generate
-      ↓
-Express Server (server.js)
-      ↓
-Pollinations AI API
-      ↓
-Image returned to browser
-```
-
-The API call happens on the **server side** — keeping things clean and secure.
-
----
-
-## 🎨 Available Styles
-
-| Style | Best For |
+| Variable | What it is for |
 |---|---|
-| **Flux** | General purpose, high quality |
-| **Flux Realism** | Photorealistic images |
-| **Flux Anime** | Anime & illustration style |
-| **Flux 3D** | 3D rendered visuals |
-| **Turbo** | Fast generation |
+| `POLLINATIONS_API_KEY` | Secret key (`sk_...`) from https://enter.pollinations.ai/keys. **Recommended.** Without it, Pollinations allows one picture every 45 seconds per network and adds its watermark. |
+| `IMAGE_MODEL` | Pollinations model, `flux` by default |
+| `IMAGE_SAFE` | Safety checks sent with a key, `sexual` by default |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Online database, needed for accounts on Vercel |
+| `MEMBER_DAILY_LIMIT`, `GUEST_DAILY_LIMIT` | Pictures a day, 40 and 4 by default |
+| `TRUST_PROXY` | Number of proxies in front of the app. Not needed on Vercel. |
 
----
+## Put it on Vercel
 
-## 🙏 Credits
+1. Set the project's root directory to `Backend`.
+2. Create a free database at https://turso.tech and add `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` to the project's environment variables. Vercel's own disk is wiped regularly, so without these the site runs for guests only and hides accounts.
+3. Add `POLLINATIONS_API_KEY`. Vercel projects share network addresses, so the keyless limit is often already used up by someone else.
+4. Deploy.
 
-- [Pollinations AI](https://pollinations.ai) — Free image generation API
-- [Font Awesome](https://fontawesome.com) — Icons
-- [Google Fonts](https://fonts.google.com) — Inter font
+## How it is built
 
----
+```
+Backend/
+├── server.js          starts the app
+├── src/
+│   ├── app.js         pages, security headers, link previews, errors
+│   ├── auth.js        accounts and sessions
+│   ├── images.js      making, listing, sharing, liking and reporting pictures
+│   ├── provider.js    the image service
+│   ├── counters.js    daily limits and login throttling
+│   ├── catalog.js     styles and shapes
+│   └── db.js          tables (SQLite locally, Turso online)
+├── public/            the website: plain JavaScript modules, no build step
+└── test/              API tests
+```
 
-## 📄 License
+Passwords are hashed with scrypt. Sessions are random tokens in an HttpOnly cookie, and only their hash is stored.
 
-This project is licensed under the **[MIT License](https://github.com/gudduKumar548/AI-Image-Generator/blob/main/Backend/LICENSE)**
+## Credits and license
 
-Copyright © 2026 **Guddu Kumar**
+Images by [Pollinations](https://pollinations.ai). Typeface: Archivo.
 
----
-
-⭐ **If you found this project helpful, please give it a star!** ⭐
+[MIT](Backend/LICENSE), © 2026 Guddu Kumar

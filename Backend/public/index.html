@@ -1,93 +1,25 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>AI Image Generator</title>
-    <link
-      rel="icon"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪄</text></svg>"
-    />
-    <link
-      rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
-    />
-    <link rel="stylesheet" href="style.css" />
+    <meta name="description" content="Describe a picture in your own words, choose a style, and get it in seconds. Keep your pictures in a private library or share them.">
+    <!--meta-->
+    <link rel="icon" href="/favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap">
+    <link rel="stylesheet" href="/style.css">
+    <script src="/js/theme.js"></script>
+    <script type="module" src="/js/main.js"></script>
   </head>
-  <body class="dark-theme">
-    <div class="container">
-      <!-- header -->
-      <header class="header">
-        <div class="logo-wrapper">
-          <div class="logo">
-            <i class="fa-solid fa-wand-magic-sparkles"></i>
-          </div>
-          <h1>AI Image Generator</h1>
-        </div>
-        <button type="button" class="theme-toggle">
-          <i class="fa-solid fa-moon"></i>
-        </button>
-      </header>
-
-      <div class="main-content">
-        <form action="#" class="prompt-form">
-          <!-- prompt container -->
-          <div class="prompt-container">
-            <textarea
-              class="prompt-input"
-              placeholder="Describe your imagination in detail....."
-              required
-              autofocus
-            ></textarea>
-            <button type="button" class="prompt-btn">
-              <i class="fa-solid fa-dice"></i>
-            </button>
-          </div>
-
-          <!-- prompt Actions/Buttons -->
-          <div class="prompt-actions">
-            <div class="select-wrapper">
-              <select class="custom-select" id="model-select" required>
-                <option value="" selected disabled>Select Style</option>
-                <option value="flux">Flux (Default)</option>
-                <option value="flux-realism">Flux Realism</option>
-                <option value="flux-anime">Flux Anime</option>
-                <option value="flux-3d">Flux 3D</option>
-                <option value="turbo">Turbo (Fast)</option>
-              </select>
-            </div>
-
-            <div class="select-wrapper">
-              <select class="custom-select" id="count-select" required>
-                <option value="" selected disabled>Image count</option>
-                <option value="1">1 Image</option>
-                <option value="2">2 Images</option>
-                <option value="3">3 Images</option>
-                <option value="4">4 Images</option>
-              </select>
-            </div>
-
-            <div class="select-wrapper">
-              <select class="custom-select" id="ratio-select" required>
-                <option value="" selected disabled>Aspect Ratio</option>
-                <option value="1/1">Square (1:1)</option>
-                <option value="16/9">Landscape (16:9)</option>
-                <option value="9/16">Portrait (9:16)</option>
-              </select>
-            </div>
-
-            <button type="submit" class="generate-btn">
-              <i class="fa-solid fa-wand-sparkles"></i>
-              Generate
-            </button>
-          </div>
-
-          <!-- Result Gallery Grid -->
-          <div class="gallery-grid"></div>
-        </form>
-      </div>
-    </div>
-
-    <script src="app.js"></script>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header id="header"></header>
+    <main id="main" tabindex="-1"><p class="loading-page">Loading…</p></main>
+    <footer id="footer"></footer>
+    <div id="toasts" role="status" aria-live="polite"></div>
+    <noscript><p class="loading-page">This site needs JavaScript to make pictures. Turn it on and reload.</p></noscript>
   </body>
 </html>

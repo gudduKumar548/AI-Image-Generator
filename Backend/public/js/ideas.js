@@ -1,0 +1,17 @@
+export const ideas = [
+  "A lighthouse keeper's kitchen during a storm, kettle on the stove, rain on the window",
+  "A night market on a steep street, paper lanterns, steam rising from food stalls",
+  "An old steam train crossing a stone viaduct above a sea of clouds at sunrise",
+  "A fox asleep in a field of tall barley, late afternoon light",
+  "A robot painting at an easel in a sunny studio, brushes and jars everywhere",
+  "A giant turtle carrying a small village on its back across the ocean",
+  "A bamboo forest in the rain with a hidden stone temple",
+  "A glass greenhouse on Mars, red mountains outside, tomatoes ripening inside",
+  "A library with spiral staircases and books floating like birds",
+  "A dragon asleep on a hill of gold coins inside a crystal cave",
+  "A mountain shrine in cherry blossom season, mist between the trees",
+  "An underwater town with coral roofs and schools of fish instead of traffic",
+  "A chess game between two old friends in a park, autumn leaves falling",
+  "A floating island with waterfalls pouring into the clouds below",
+  "A motorbike parked outside a roadside tea stall at blue hour",
+];

@@ -1,0 +1,41 @@
+const fs = require("fs");
+const path = require("path");
+
+const env = process.env;
+const onVercel = Boolean(env.VERCEL);
+const number = (value, fallback) => {
+  const n = Number.parseInt(value, 10);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+};
+
+function databaseUrl() {
+  if (env.TURSO_DATABASE_URL) return env.TURSO_DATABASE_URL;
+  // Only /tmp is writable on Vercel, and it does not last. It is good enough
+  // for counting daily usage, not for accounts (see `accounts` below).
+  if (onVercel) return "file:/tmp/app.db";
+  const dir = path.join(__dirname, "..", "data");
+  fs.mkdirSync(dir, { recursive: true });
+  return `file:${path.join(dir, "app.db")}`;
+}
+
+const config = {
+  port: number(env.PORT, 3000),
+  trustProxy: onVercel ? 1 : number(env.TRUST_PROXY, 0),
+  databaseUrl: databaseUrl(),
+  databaseToken: env.TURSO_AUTH_TOKEN || undefined,
+  accounts: !onVercel || Boolean(env.TURSO_DATABASE_URL),
+  limits: {
+    member: number(env.MEMBER_DAILY_LIMIT, 40),
+    guest: number(env.GUEST_DAILY_LIMIT, 4),
+  },
+  image: {
+    key: env.POLLINATIONS_API_KEY || "",
+    model: env.IMAGE_MODEL || "flux",
+    safe: env.IMAGE_SAFE ?? "sexual",
+    // Overridden by the tests so they never touch the network.
+    base: env.IMAGE_API_BASE || "",
+    timeoutMs: 55_000,
+  },
+};
+
+module.exports = { config };
