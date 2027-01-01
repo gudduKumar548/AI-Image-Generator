@@ -5,6 +5,53 @@ pictures in a private library, or publish them to a shared gallery.
 
 Live: https://ai-image-generator-two-tau.vercel.app/
 
+## Demo
+
+[![Pixora in use: typing a description, making a picture, publishing it and searching the gallery](docs/pixora-demo.gif)](docs/pixora-demo.mp4)
+
+**[Watch the full video with sound](docs/pixora-demo.mp4)** (43 seconds)
+
+The video and the screenshots show the real app running with demo accounts and pictures made earlier. The wait for a picture is shortened in the video.
+
+## Step by step
+
+### 1. Create an account
+
+Sign up with a name, email and password. A 6-digit code sent by email confirms the address and raises the daily limit. Guests can skip this step.
+
+<img src="docs/step-1-account.jpg" width="760" alt="Sign-up page with name, email and password">
+
+### 2. Describe the picture
+
+Write what you want to see, then pick a style, a shape and how many pictures to make.
+
+<img src="docs/step-2-describe.jpg" width="760" alt="Studio with a description, the Photograph style and the Portrait shape chosen">
+
+### 3. Get it, keep it or publish it
+
+The picture is saved in your private library. Download it, use its description again, or publish it.
+
+<img src="docs/step-3-picture.jpg" width="760" alt="A finished picture of a fox with its style, shape, seed and the Publish button">
+
+### 4. Explore what others made
+
+Published pictures appear in the gallery, with search, style filters and likes.
+
+<img src="docs/step-4-explore.jpg" width="760" alt="Public gallery with search, style filter and likes">
+
+## How a picture is made
+
+```mermaid
+flowchart LR
+  A[Browser] -->|description, style, shape| B[Express server]
+  B --> C{Daily limit left?}
+  C -->|no| D[Ask to come back later]
+  C -->|yes| E[Pollinations image API]
+  E --> F{Logged in?}
+  F -->|yes| G[(Saved in Turso)]
+  F -->|no| H[Shown once, not stored]
+```
+
 ## What it does
 
 - **Studio**: ten styles, five shapes, up to four pictures at once, and a seed to get the same picture again. Pictures keep developing while you visit other pages.
