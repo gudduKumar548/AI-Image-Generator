@@ -1,4 +1,4 @@
-import { api, ask, go, html, loadSession, onSubmit, session, showError, toast } from "./lib.mjs";
+import { api, ask, go, html, icon, loadSession, onSubmit, session, showError, toast } from "./lib.mjs";
 
 // Only ever a page of this site, whatever the address says.
 function nextPage() {
@@ -7,7 +7,18 @@ function nextPage() {
 }
 
 const field = (label, name, type, attributes) => html`<div class="field">
-  <label for="${name}">${label}</label><input id="${name}" name="${name}" type="${type}" ${attributes}></div>`;
+  <label for="${name}">${label}</label><div class="input"><input id="${name}" name="${name}" type="${type}" ${attributes}>
+  ${type === "password" && html`<button type="button" class="icon-button" data-reveal aria-label="Show password">${icon("eye")}</button>`}</div></div>`;
+
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-reveal]");
+  if (!button) return;
+  const input = button.previousElementSibling;
+  const show = input.type === "password";
+  input.type = show ? "text" : "password";
+  button.setAttribute("aria-label", show ? "Hide password" : "Show password");
+  button.innerHTML = icon(show ? "eyeOff" : "eye");
+});
 
 // ---- Google button ----------------------------------------------------------
 let googleReady;
