@@ -86,6 +86,7 @@ export function toast(message, kind = "info") {
 
 export function showError(error) {
   if (error.code === "login_required") return go(loginPath());
+  if (error.code === "confirm_email") go(loginPath("confirm"));
   if (!(error instanceof ApiError)) console.error(error);
   toast(error instanceof ApiError ? error.message : "Something went wrong. Reload the page.", "bad");
 }

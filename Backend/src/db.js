@@ -56,13 +56,11 @@ const schema = [
     PRIMARY KEY (user_id, image_id)
   )`,
   `CREATE INDEX IF NOT EXISTS reports_image ON reports (image_id)`,
-  // Sign-ups and password resets waiting for the code sent by email.
+  // Emails and password resets waiting for the code sent by email.
   `CREATE TABLE IF NOT EXISTS codes (
     id TEXT PRIMARY KEY,
     purpose TEXT NOT NULL,
     email TEXT NOT NULL,
-    name TEXT,
-    password_hash TEXT,
     code_hash TEXT NOT NULL,
     tries INTEGER NOT NULL DEFAULT 0,
     expires_at INTEGER NOT NULL

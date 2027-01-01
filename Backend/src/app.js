@@ -10,7 +10,7 @@ const images = require("./images");
 const { activeKey } = require("./provider");
 
 const PUBLIC = path.join(__dirname, "..", "public");
-const PAGES = ["/", "/studio", "/explore", "/library", "/login", "/forgot", "/signup", "/settings"];
+const PAGES = ["/", "/studio", "/explore", "/library", "/login", "/forgot", "/signup", "/confirm", "/settings"];
 
 const escapeHtml = (value) =>
   String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -66,7 +66,7 @@ function createApp() {
   api.use(auth.loadUser);
   api.get("/session", async (req, res) => {
     res.json({
-      user: req.user ? { name: req.user.name, email: req.user.email, hasPassword: Boolean(req.user.has_password) } : null,
+      user: req.user ? { name: req.user.name, email: req.user.email, hasPassword: Boolean(req.user.has_password), confirmed: auth.isConfirmed(req.user) } : null,
       quota: await images.quotaStatus(req),
       limits: config.limits,
       accounts: config.accounts,

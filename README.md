@@ -8,7 +8,7 @@ Live: https://ai-image-generator-two-tau.vercel.app/
 ## What it does
 
 - **Studio**: ten styles, five shapes, up to four pictures at once, and a seed to get the same picture again. Pictures keep developing while you visit other pages.
-- **Accounts**: sign up with an emailed code, log in, reset a forgotten password, change your name or password, delete your account and everything in it.
+- **Accounts**: sign up, confirm the email with a code for the full daily limit, log in, reset a forgotten password, change your name or password, delete your account and everything in it.
 - **Library**: every picture you make is saved and private. Search it, filter it, download, delete.
 - **Explore**: pictures people chose to publish, newest or most liked, with search, likes, reports and link previews.
 - **Guests** can make a few pictures a day without an account. Nothing of theirs is stored.
@@ -40,7 +40,7 @@ All optional. Copy `Backend/.env.example` to `Backend/.env` to change them.
 | `IMAGE_SAFE` | Safety checks sent with a key, `sexual` by default |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Online database, needed for accounts on Vercel |
 | `GOOGLE_CLIENT_ID` | Turns on "Continue with Google". Web client ID from [Google Cloud](https://console.cloud.google.com/apis/credentials), with the site's address under Authorized JavaScript origins. |
-| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Sends the codes for new accounts and forgotten passwords. Get the [app password](https://myaccount.google.com/apppasswords) from Google. Without these, nobody checks that an email is real. |
+| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Sends the codes for new accounts and forgotten passwords. Get the [app password](https://myaccount.google.com/apppasswords) from Google. Until an account is confirmed it has the limits of a guest. Without these, every account has the full limits. |
 | `MEMBER_DAILY_LIMIT`, `GUEST_DAILY_LIMIT` | Pictures a day, 40 and 4 by default |
 | `TRUST_PROXY` | Number of proxies in front of the app. Not needed on Vercel. |
 

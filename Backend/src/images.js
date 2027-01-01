@@ -6,7 +6,7 @@ const provider = require("./provider");
 const { config } = require("./config");
 const { styleById, ratioById } = require("./catalog");
 const { HttpError } = require("./errors");
-const { requireUser, sha256, text } = require("./auth");
+const { requireUser, requireConfirmed, isConfirmed, sha256, text } = require("./auth");
 
 const PAGE = 24;
 const MAX_PROMPT = 1000;
@@ -39,9 +39,12 @@ const present = (row, viewer) => ({
   createdAt: Number(row.created_at),
 });
 
+// Unconfirmed accounts share the guest count of their address, so making many
+// of them wins nothing.
 function quotaFor(req) {
-  const limit = req.user ? config.limits.member : config.limits.guest;
-  const name = req.user ? `images:${req.user.id}` : `images:guest:${sha256(req.ip)}`;
+  const member = req.user && isConfirmed(req.user);
+  const limit = member ? config.limits.member : config.limits.guest;
+  const name = member ? `images:${req.user.id}` : `images:guest:${sha256(req.ip)}`;
   return { limit, ...counters.daily(name) };
 }
 
@@ -108,7 +111,9 @@ router.post("/images", async (req, res) => {
     throw new HttpError(
       429,
       req.user
-        ? `You have used all ${quota.limit} pictures for today. The count resets at midnight UTC.`
+        ? isConfirmed(req.user)
+          ? `You have used all ${quota.limit} pictures for today. The count resets at midnight UTC.`
+          : `You have used today's ${quota.limit} pictures. Confirm your email to get ${config.limits.member} a day.`
         : `Guests get ${quota.limit} pictures a day, and yours are used up.`,
       "quota",
     );
@@ -203,6 +208,7 @@ router.get("/images/:id/file", async (req, res) => {
 router.patch("/images/:id", requireUser, async (req, res) => {
   const row = await findOwnImage(req);
   if (typeof req.body.isPublic !== "boolean") throw new HttpError(400, "Say whether the picture is public.");
+  if (req.body.isPublic && !isConfirmed(req.user)) throw new HttpError(403, "Confirm your email to publish pictures.", "confirm_email");
   await db.run("UPDATE images SET is_public = ? WHERE id = ?", [req.body.isPublic ? 1 : 0, row.id]);
   res.json({ image: present({ ...row, is_public: req.body.isPublic }, req.user) });
 });
@@ -229,7 +235,7 @@ router.delete("/images/:id/like", requireUser, async (req, res) => {
   res.json({ image: present(await findImage(req), req.user) });
 });
 
-router.post("/images/:id/report", requireUser, async (req, res) => {
+router.post("/images/:id/report", requireUser, requireConfirmed, async (req, res) => {
   const row = await findImage(req);
   if (row.user_id === req.user.id) throw new HttpError(400, "This is your own picture. You can delete it instead.");
   const reason = text(req.body.reason).trim().slice(0, 300);

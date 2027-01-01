@@ -152,7 +152,8 @@ export function studio(root) {
   redraw = () => {
     const { left, limit } = session.quota;
     quota.innerHTML = html`${left} of ${limit} pictures left today${!session.user && session.accounts
-      ? html`. <a href="/signup?next=/studio">An account</a> gets ${session.limits.member} and keeps them.` : "."}`;
+      ? html`. <a href="/signup?next=/studio">An account</a> gets ${session.limits.member} and keeps them.`
+      : session.user && !session.user.confirmed ? html`. <a href="/confirm?next=/studio">Confirm your email</a> to get ${session.limits.member}.` : "."}`;
     if (!jobs.length) {
       results.innerHTML = html`<div class="empty tray"><h2>Nothing in the tray yet</h2>
         <p>Your pictures appear here. Start with one of these, or write your own.</p>

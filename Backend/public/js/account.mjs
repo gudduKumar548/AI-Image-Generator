@@ -67,9 +67,24 @@ function entry(root, { title, intro, fields, button, url, other, password = true
   if (google) googleButton(root.querySelector(".google"));
   if (!password) return;
   onSubmit(root.querySelector("form"), async (data) => {
+    const next = nextPage();
     const answer = await api("POST", url, data);
-    if (answer?.id) return askCode(root, { id: answer.id, data, url, next: nextPage() });
-    await enter(nextPage());
+    if (url === "/auth/forgot") {
+      return askCode(root, {
+        id: answer.id,
+        email: data.email,
+        extra: newPassword("New password"),
+        button: "Set new password",
+        send: () => api("POST", url, data),
+        async use(entered) {
+          await api("POST", "/auth/reset", entered);
+          await enter(next);
+        },
+      });
+    }
+    firstCode = answer.codeId;
+    await loadSession();
+    go(session.user.confirmed ? next : `/confirm?next=${encodeURIComponent(next)}`, { replace: true });
   });
 }
 
@@ -78,35 +93,58 @@ async function enter(next) {
   go(next, { replace: true });
 }
 
-// The second step of signing up and of resetting a password.
-function askCode(root, { id, data, url, next }) {
-  const reset = url === "/auth/forgot";
+const codeField = () => field("Code", "code", "text",
+  html`inputmode="numeric" autocomplete="one-time-code" required pattern="\\s*(\\d\\s*){6}" title="6 digits" maxlength="12"`);
+
+// A page that waits for an emailed code. `send` asks for a code and returns its
+// id, `use` hands in what was typed.
+function askCode(root, { id, email, extra, button, send, use, skip }) {
   root.innerHTML = html`<section class="entry"><div>
     <h1>Check your email</h1>
-    <p>We sent a 6-digit code to <strong>${data.email}</strong>. Look in spam too. It works for 15 minutes.</p>
-    <form>${field("Code", "code", "text", html`inputmode="numeric" autocomplete="one-time-code" required pattern="\\s*(\\d\\s*){6}" title="6 digits" maxlength="12"`)}
-      ${reset && newPassword("New password")}
-      <p class="problem" role="alert"></p><button class="button primary big">${reset ? "Set new password" : "Create account"}</button></form>
-    <p class="hint"><button class="button quiet small" data-again>Send a new code</button></p>
+    <p>We sent a 6-digit code to <strong>${email}</strong>. Look in spam too. It works for 15 minutes.</p>
+    <form>${codeField()}${extra}<p class="problem" role="alert"></p><button class="button primary big">${button}</button></form>
+    <div class="row"><button class="button quiet small" data-again>Send a new code</button>
+      ${skip && html`<a class="button quiet small" href="${skip}">Skip for now</a>`}</div>
+    ${skip && html`<p class="hint">Your account is ready. Until you confirm, you get ${session.limits.guest} pictures a day and cannot publish.</p>`}
   </div></section>`;
   const form = root.querySelector("form");
   form.code.focus();
-  onSubmit(form, async (entered) => {
-    await api("POST", reset ? "/auth/reset" : "/auth/verify", { ...entered, id });
-    await enter(next);
-  });
+  onSubmit(form, (entered) => use({ ...entered, id }));
   const again = root.querySelector("[data-again]");
-  again.onclick = async () => {
+  const renew = async () => {
     again.disabled = true;
     try {
-      ({ id } = await api("POST", url, data));
-      toast("New code sent. The old one no longer counts here.");
+      ({ id } = await send());
+      toast("Code sent. Only the newest one works.");
     } catch (error) {
       showError(error);
     } finally {
       again.disabled = false;
     }
   };
+  again.onclick = renew;
+  if (!id) renew();
+}
+
+let firstCode; // the code already sent while signing up
+
+export function confirm(root) {
+  const next = nextPage();
+  if (session.user.confirmed) return go(next, { replace: true });
+  const id = firstCode;
+  firstCode = undefined;
+  askCode(root, {
+    id,
+    email: session.user.email,
+    button: "Confirm email",
+    skip: next,
+    send: () => api("POST", "/me/confirm/send"),
+    async use(data) {
+      await api("POST", "/me/confirm", data);
+      await enter(next);
+      toast("Email confirmed");
+    },
+  });
 }
 
 const newPassword = (label) => field(label, "password", "password",
@@ -146,6 +184,8 @@ export const signup = (root) => entry(root, {
 export function settings(root) {
   root.innerHTML = html`<section class="narrow settings">
     <h1>Settings</h1>
+    ${!session.user.confirmed && html`<div><h2>Confirm your email</h2><p class="hint">Get ${session.limits.member} pictures a day and publish to Explore.</p>
+      <a class="button primary" href="/confirm?next=/settings">Confirm email</a></div>`}
     <form id="name-form"><h2>Name</h2>
       <p class="hint">Shown next to pictures you publish.</p>
       ${field("Name", "name", "text", html`value="${session.user.name}" autocomplete="name" required maxlength="40"`)}

@@ -139,7 +139,7 @@ test("weak passwords and impossible emails are refused", async () => {
   }
 });
 
-test("with email set up, accounts need the emailed code", async () => {
+test("with email set up, the emailed code lifts the limits", async () => {
   const net = require("node:net");
   const { config } = require("../src/config");
   const mails = [];
@@ -168,20 +168,29 @@ test("with email set up, accounts need the emailed code", async () => {
     const call = visitor();
     const person = { name: "Real", email: "real.person@example.com", password: "blue kite 42" };
     const started = await call("POST", "/api/auth/signup", person);
-    assert.equal(started.status, 202);
-    assert.equal((await call("POST", "/api/auth/login", person)).status, 401); // no account yet
-    const { id } = started.data;
-    assert.equal((await call("POST", "/api/auth/verify", { id, code: wrong(lastCode()) })).status, 400);
-    assert.equal((await call("POST", "/api/auth/reset", { id, code: lastCode(), password: "red kite 42" })).status, 400);
-    assert.equal((await call("POST", "/api/auth/verify", { id, code: lastCode() })).status, 201);
-    assert.equal((await call("GET", "/api/session")).data.user.email, person.email);
-    assert.equal((await call("POST", "/api/auth/verify", { id, code: lastCode() })).status, 400);
+    assert.equal(started.status, 201); // in at once, with the limits of a guest
+    const state = async () => (await call("GET", "/api/session")).data;
+    assert.deepEqual([(await state()).user.confirmed, (await state()).quota.limit], [false, 2]);
+    const { image } = (await make(call)).data;
+    const publish = () => call("PATCH", `/api/images/${image.id}`, { isPublic: true });
+    assert.equal((await publish()).data.code, "confirm_email");
 
-    // Five wrong tries use the code up.
+    const id = started.data.codeId;
+    const confirm = (who, body) => who("POST", "/api/me/confirm", body);
+    assert.equal((await confirm(call, { id, code: wrong(lastCode()) })).status, 400);
+    assert.equal((await call("POST", "/api/auth/reset", { id, code: lastCode(), password: "red kite 42" })).status, 400);
+    assert.equal((await confirm(call, { id, code: lastCode() })).status, 204);
+    assert.deepEqual([(await state()).user.confirmed, (await state()).quota.limit], [true, 5]);
+    assert.equal((await publish()).status, 200);
+    assert.equal((await confirm(call, { id, code: lastCode() })).status, 400);
+
+    // Five wrong tries use the code up; a new one works, but only for its account.
     const guess = visitor();
     const other = (await guess("POST", "/api/auth/signup", { ...person, email: "other.person@example.com" })).data;
-    for (let i = 0; i < 5; i++) await guess("POST", "/api/auth/verify", { id: other.id, code: wrong(lastCode()) });
-    assert.equal((await guess("POST", "/api/auth/verify", { id: other.id, code: lastCode() })).status, 400);
+    for (let i = 0; i < 5; i++) await confirm(guess, { id: other.codeId, code: wrong(lastCode()) });
+    assert.equal((await confirm(guess, { id: other.codeId, code: lastCode() })).status, 400);
+    const again = (await guess("POST", "/api/me/confirm/send")).data;
+    assert.equal((await confirm(call, { id: again.id, code: lastCode() })).status, 400);
 
     // Forgotten password: an unknown email is told so, and gets no mail.
     const count = mails.length;
@@ -226,7 +235,7 @@ test("Google login creates, finds and takes over accounts", async () => {
 
     assert.equal((await enter(call, {})).status, 201);
     const { user } = (await call("GET", "/api/session")).data;
-    assert.deepEqual(user, { name: "G One", email: "google.one@gmail.com", hasPassword: false });
+    assert.deepEqual(user, { name: "G One", email: "google.one@gmail.com", hasPassword: false, confirmed: true });
     assert.equal((await enter(visitor(), {})).status, 204); // second time: same account
     for (const password of ["", "no password"]) {
       assert.equal((await visitor()("POST", "/api/auth/login", { email: user.email, password })).status, 401);

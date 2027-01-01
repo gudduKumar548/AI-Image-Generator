@@ -32,7 +32,7 @@ export function home(root) {
     <section class="band facts">
       <h2>Before you start</h2>
       <dl>
-        <div><dt>Is it free?</dt><dd>Yes. Guests get ${session.limits.guest} pictures a day${session.accounts ? `, accounts get ${session.limits.member}` : ""}. A picture that fails does not count.</dd></div>
+        <div><dt>Is it free?</dt><dd>Yes. Guests get ${session.limits.guest} pictures a day${session.accounts ? `, accounts ${session.mail ? "with a confirmed email " : ""}get ${session.limits.member}` : ""}. A picture that fails does not count.</dd></div>
         <div><dt>Who can see my pictures?</dt><dd>Only you, until you publish one. You can make it private again at any time.</dd></div>
         <div><dt>Where do guest pictures go?</dt><dd>Nowhere. They stay in your browser until you close the page, so download the ones you like.</dd></div>
         <div><dt>Can I get the same picture twice?</dt><dd>Yes. Every picture keeps its seed. The same words, style, shape and seed bring it back.</dd></div>

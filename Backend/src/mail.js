@@ -6,7 +6,7 @@ let transport;
 
 async function sendCode(to, code, purpose) {
   transport ??= nodemailer.createTransport(config.mail.smtp);
-  const line = purpose === "signup" ? "Enter this code to finish creating your account:" : "Enter this code to choose a new password:";
+  const line = purpose === "confirm" ? "Enter this code to confirm your email:" : "Enter this code to choose a new password:";
   try {
     await transport.sendMail({
       from: { name: "AI Image Generator", address: config.mail.from },

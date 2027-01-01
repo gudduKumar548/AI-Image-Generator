@@ -64,7 +64,7 @@ async function loadUser(req, _res, next) {
   const token = config.accounts && readCookie(req);
   if (token) {
     req.user = await db.get(
-      `SELECT u.id, u.name, u.email, u.password_hash <> '' AS has_password FROM sessions s JOIN users u ON u.id = s.user_id
+      `SELECT u.id, u.name, u.email, u.password_hash <> '' AS has_password, u.email_verified FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ? AND s.expires_at > ?`,
       [sha256(token), Date.now()],
     );
@@ -74,6 +74,14 @@ async function loadUser(req, _res, next) {
 
 function requireUser(req, _res, next) {
   if (!req.user) throw new HttpError(401, "Log in to do that.", "login_required");
+  next();
+}
+
+// Without email set up nobody can confirm anything, so everyone counts.
+const isConfirmed = (user) => Boolean(user.email_verified) || !config.mail;
+
+function requireConfirmed(req, _res, next) {
+  if (!isConfirmed(req.user)) throw new HttpError(403, "Confirm your email first.", "confirm_email");
   next();
 }
 
@@ -111,7 +119,7 @@ router.use(["/auth", "/me"], (_req, _res, next) => {
 
 // Emails a code and returns the id of the request it belongs to. The id stays
 // in the browser that asked, so nobody else's request can use the code.
-async function startCode(req, { purpose, email, name = null, passwordHash = null }) {
+async function startCode(req, { purpose, email }) {
   await limitTries(`code:${sha256(req.ip)}`, 20, 60);
   await limitTries(`code:${sha256(email)}`, 5, 60);
   const id = crypto.randomUUID();
@@ -119,8 +127,8 @@ async function startCode(req, { purpose, email, name = null, passwordHash = null
   await db.batch([
     ["DELETE FROM codes WHERE expires_at < ?", [Date.now()]],
     [
-      "INSERT INTO codes (id, purpose, email, name, password_hash, code_hash, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      [id, purpose, email, name, passwordHash, sha256(id + code), Date.now() + CODE_MS],
+      "INSERT INTO codes (id, purpose, email, code_hash, expires_at) VALUES (?, ?, ?, ?, ?)",
+      [id, purpose, email, sha256(id + code), Date.now() + CODE_MS],
     ],
   ]);
   await sendCode(email, code, purpose);
@@ -132,7 +140,7 @@ async function useCode(req, purpose) {
   const id = text(req.body.id);
   const row = await db.get(
     `UPDATE codes SET tries = tries + 1 WHERE id = ? AND purpose = ? AND expires_at > ? AND tries < ?
-     RETURNING email, name, password_hash, code_hash`,
+     RETURNING email, code_hash`,
     [id, purpose, Date.now(), CODE_TRIES],
   );
   const given = sha256(id + text(req.body.code).replace(/\s/g, ""));
@@ -153,7 +161,7 @@ async function createUser(req, res, { name, email, passwordHash = "", googleId =
   );
   if (!added) throw new HttpError(409, "That email already has an account. Log in instead.");
   await startSession(req, res, id);
-  res.status(201).json({ user: { name, email } });
+  return { name, email };
 }
 
 router.post("/auth/google", async (req, res) => {
@@ -164,7 +172,7 @@ router.post("/auth/google", async (req, res) => {
   let user = await db.get("SELECT id FROM users WHERE google_id = ?", [googleId]);
   if (!user) {
     user = await db.get("SELECT id, google_id, email_verified FROM users WHERE email = ?", [email]);
-    if (!user) return createUser(req, res, { name, email, googleId, verified: true });
+    if (!user) return res.status(201).json({ user: await createUser(req, res, { name, email, googleId, verified: true }) });
     if (user.google_id || !ownsMailbox) throw new HttpError(409, "That email already has an account. Log in with its password.");
     // Nobody checked who made an unverified account. The mailbox's owner takes
     // it over, and the password and logins of whoever made it stop working.
@@ -191,13 +199,30 @@ router.post("/auth/signup", async (req, res) => {
   if (await db.get("SELECT 1 FROM users WHERE email = ?", [email])) {
     throw new HttpError(409, "That email already has an account. Log in instead.");
   }
-  if (!config.mail) return createUser(req, res, { name, email, passwordHash });
-  res.status(202).json({ id: await startCode(req, { purpose: "signup", email, name, passwordHash }) });
+  const user = await createUser(req, res, { name, email, passwordHash });
+  // The account works at once. A code that cannot be sent must not stop it:
+  // the confirm page can ask for another.
+  let codeId;
+  if (config.mail) {
+    try {
+      codeId = await startCode(req, { purpose: "confirm", email });
+    } catch (error) {
+      if (!(error instanceof HttpError)) throw error;
+    }
+  }
+  res.status(201).json({ user, codeId });
 });
 
-router.post("/auth/verify", async (req, res) => {
-  const row = await useCode(req, "signup");
-  await createUser(req, res, { name: row.name, email: row.email, passwordHash: row.password_hash, verified: true });
+router.post("/me/confirm/send", requireUser, async (req, res) => {
+  if (isConfirmed(req.user)) throw new HttpError(400, "Your email is already confirmed.");
+  res.status(202).json({ id: await startCode(req, { purpose: "confirm", email: req.user.email }) });
+});
+
+router.post("/me/confirm", requireUser, async (req, res) => {
+  const { email } = await useCode(req, "confirm");
+  if (email !== req.user.email) throw new HttpError(400, "That code is for another account.");
+  await db.run("UPDATE users SET email_verified = 1 WHERE id = ?", [req.user.id]);
+  res.status(204).end();
 });
 
 router.post("/auth/forgot", async (req, res) => {
@@ -282,4 +307,4 @@ router.delete("/me", requireUser, async (req, res) => {
   res.status(204).end();
 });
 
-module.exports = { router, loadUser, requireUser, sha256, text };
+module.exports = { router, loadUser, requireUser, requireConfirmed, isConfirmed, sha256, text };
