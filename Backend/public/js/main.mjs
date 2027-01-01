@@ -37,7 +37,7 @@ function drawHeader() {
   const link = (path, name) =>
     html`<a href="${path}" aria-current="${location.pathname === path ? "page" : "false"}">${name}</a>`;
   header.innerHTML = html`
-    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="30" height="30"><span>AI Image Generator</span></a>
+    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="30" height="30"><span>Pixora</span></a>
     <nav aria-label="Main">
       ${link("/studio", "Studio")} ${link("/explore", "Explore")} ${session.user && link("/library", "Library")}
     </nav>
@@ -57,7 +57,7 @@ function drawHeader() {
 }
 
 document.getElementById("footer").innerHTML = html`
-  <p>AI Image Generator</p>
+  <p>Pixora</p>
   <nav aria-label="Footer">
     <a href="/studio">Studio</a><a href="/explore">Explore</a>
     <a href="https://github.com/gudduKumar548/AI-Image-Generator">Source code</a>
@@ -73,7 +73,7 @@ async function show() {
   const route = match?.route;
   if (route?.member && !session.user) return go(loginPath(), { replace: true });
 
-  document.title = route ? (route.title ? `${route.title} · AI Image Generator` : "AI Image Generator") : "Not found · AI Image Generator";
+  document.title = route ? (route.title ? `${route.title} · Pixora` : "Pixora · AI image generator") : "Not found · Pixora";
   document.body.classList.toggle("at-home", route?.page === home);
   drawHeader();
   // A fresh element per page: a slow answer for an old page cannot overwrite it.

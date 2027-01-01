@@ -1,6 +1,6 @@
-# AI Image Generator
+# Pixora
 
-Describe a picture, pick a style and a shape, and get it in seconds. Keep your
+An AI image generator. Describe a picture, pick a style and a shape, and get it in seconds. Keep your
 pictures in a private library, or publish them to a shared gallery.
 
 Live: https://ai-image-generator-two-tau.vercel.app/

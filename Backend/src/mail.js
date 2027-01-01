@@ -9,9 +9,9 @@ async function sendCode(to, code, purpose) {
   const line = purpose === "confirm" ? "Enter this code to confirm your email:" : "Enter this code to choose a new password:";
   try {
     await transport.sendMail({
-      from: { name: "AI Image Generator", address: config.mail.from },
+      from: { name: "Pixora", address: config.mail.from },
       to,
-      subject: `${code} is your AI Image Generator code`,
+      subject: `${code} is your Pixora code`,
       text: `${line}\n\n${code}\n\nIt works for 15 minutes. If you did not ask for it, ignore this email.`,
     });
   } catch (error) {
